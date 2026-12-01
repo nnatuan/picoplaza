@@ -907,7 +907,9 @@ if (!function_exists('workflow_notify_customer_status')) {
             $content .= "• <strong>Thời gian:</strong> " . date('d/m/Y H:i') . "<br><br>";
 
             if ($status === 'COMPLETED') {
-                $track_url = base_url() . 'doc_portal/track/' . $sub['ccode'];
+                $frontend_base = (strpos(base_url(), '/admin') !== false) ? preg_replace('#/admin/?$#', '/', base_url()) : base_url();
+                $frontend_base = rtrim($frontend_base, '/') . '/';
+                $track_url = $frontend_base . 'doc_portal/track/' . $sub['ccode'];
                 $content .= "Quý khách có thể truy cập đường link sau để tải về văn bản chính thức đã được xác nhận:<br>";
                 $content .= "<a href='" . $track_url . "' style='padding: 10px 18px; background: #ea580c; color: #fff; text-decoration: none; border-radius: 6px; display: inline-block; font-weight: bold;'>TẢI VĂN BẢN XÁC NHẬN</a><br><br>";
             } else {

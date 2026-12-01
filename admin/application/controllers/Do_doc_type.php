@@ -79,7 +79,7 @@ class Do_doc_type extends CI_Controller
         if ($has_upload) {
             $file_ext = strtolower(pathinfo($_FILES['file_template']['name'], PATHINFO_EXTENSION));
             if (!in_array($file_ext, array('pdf', 'doc', 'docx', 'xls', 'xlsx'))) {
-                $_SESSION['flash_error'] = 'Chỉ chấp nhận tệp biểu mẫu PDF, DOC, DOCX, XLS!';
+                $_SESSION['flash_error'] = 'Chỉ chấp nhận tệp biểu mẫu PDF hoặc Word (DOC, DOCX)!';
                 redirect(base_url() . 'index.php/do_doc_type/f_add');
                 return;
             }
@@ -193,7 +193,7 @@ class Do_doc_type extends CI_Controller
 
             $ext = strtolower(pathinfo($_FILES['file_template']['name'], PATHINFO_EXTENSION));
             if (!in_array($ext, array('pdf', 'doc', 'docx', 'xls', 'xlsx'))) {
-                $_SESSION['flash_error'] = 'Chỉ chấp nhận tệp biểu mẫu PDF, DOC, DOCX, XLS!';
+                $_SESSION['flash_error'] = 'Chỉ chấp nhận tệp biểu mẫu PDF hoặc Word (DOC, DOCX)!';
                 redirect(base_url() . 'index.php/do_doc_type/f_edit/' . $nid);
                 return;
             }

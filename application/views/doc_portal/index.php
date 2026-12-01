@@ -511,7 +511,7 @@
                     </div>
                     <div class="template-actions">
                         <?php if (!empty($type['cfile_template'])): ?>
-                            <a href="<?php echo base_url($type['cfile_template']); ?>" target="_blank" class="btn-download-tpl" download><i class="fa-solid fa-file-pdf"></i> Tải PDF</a>
+                            <a href="<?php echo base_url($type['cfile_template']); ?>" target="_blank" class="btn-download-tpl" download><i class="fa-solid fa-file"></i> Tải File Mẫu</a>
                         <?php endif; ?>
                         <a href="<?php echo base_url('doc_portal/submit/' . $type['nid']); ?>" class="btn-submit-now">Nộp Hồ Sơ <i class="fa-solid fa-arrow-right"></i></a>
                     </div>
@@ -531,7 +531,7 @@
             <div class="step-item">
                 <div class="step-number">1</div>
                 <h4>Tải mẫu & Ký tên</h4>
-                <p>Khách hàng tải biểu mẫu PDF chuẩn, điền thông tin và ký xác nhận thủ công.</p>
+                <p>Khách hàng tải file biểu mẫu chuẩn (Word/PDF), điền thông tin và ký xác nhận.</p>
             </div>
             <div class="step-item">
                 <div class="step-number">2</div>

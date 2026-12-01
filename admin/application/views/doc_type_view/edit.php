@@ -60,14 +60,18 @@
                             </div>
 
                             <div class="form-group row">
-                                <label class="control-label col-md-3 col-sm-3 col-xs-12">Tệp Biểu Mẫu Chuẩn (PDF)</label>
+                                <label class="control-label col-md-3 col-sm-3 col-xs-12">Tệp Biểu Mẫu Chuẩn (PDF / Word)</label>
                                 <div class="col-md-7 col-sm-7 col-xs-12">
                                     <input type="file" name="file_template" class="form-control" accept=".pdf,.doc,.docx,.xls,.xlsx">
-                                    <small style="color:#64748b;">Khách hàng sẽ tải tệp này về để in, điền thông tin và ký tên trước khi nộp.</small>
+                                    <small style="color:#64748b;">Khách hàng sẽ tải tệp này về để điền thông tin, chỉnh sửa hoặc in và ký tên trước khi nộp (Hỗ trợ PDF, DOC, DOCX).</small>
                                     
-                                    <?php if(!empty($doc_type['cfile_template'])): ?>
+                                    <?php if(!empty($doc_type['cfile_template'])): 
+                                        $ext_tpl = strtolower(pathinfo($doc_type['cfile_template'], PATHINFO_EXTENSION));
+                                        $icon_tpl = in_array($ext_tpl, array('doc', 'docx')) ? 'fa-file-word-o' : (in_array($ext_tpl, array('xls', 'xlsx')) ? 'fa-file-excel-o' : 'fa-file-pdf-o');
+                                        $color_tpl = in_array($ext_tpl, array('doc', 'docx')) ? '#2563eb' : (in_array($ext_tpl, array('xls', 'xlsx')) ? '#16a34a' : '#dc2626');
+                                    ?>
                                         <div style="margin-top: 8px; padding: 6px 12px; background: #f8fafc; border-radius: 6px; display: inline-block;">
-                                            <span style="color:#16a34a; font-weight:700;"><i class="fa fa-file-pdf-o"></i> Tệp hiện tại:</span>
+                                            <span style="color:<?php echo $color_tpl; ?>; font-weight:700;"><i class="fa <?php echo $icon_tpl; ?>"></i> Tệp hiện tại:</span>
                                             <a href="<?php echo base_url('../' . $doc_type['cfile_template']); ?>" target="_blank" download style="color:#ea580c; font-weight:700; text-decoration:underline; margin-left: 6px;">
                                                 <?php echo basename($doc_type['cfile_template']); ?> (Tải xem thử)
                                             </a>

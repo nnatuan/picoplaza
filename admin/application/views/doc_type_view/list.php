@@ -53,7 +53,7 @@
                                         <th style="width: 60px; text-align: center;">STT</th>
                                         <th style="width: 130px; text-align: center;">Mã Loại</th>
                                         <th class="text-left">Tên Loại Hồ Sơ / Đề Xuất</th>
-                                        <th style="width: 150px; text-align: center;">Tệp Biểu Mẫu PDF</th>
+                                        <th style="width: 150px; text-align: center;">Tệp Biểu Mẫu</th>
                                         <th style="width: 250px;">Phòng Ban Duyệt Song Song</th>
                                         <th style="width: 90px; text-align: center;">Trạng Thái</th>
                                         <th style="width: 140px; text-align: center;">Thao Tác</th>
@@ -74,9 +74,13 @@
                                                     <?php endif; ?>
                                                 </td>
                                                 <td style="text-align: center;">
-                                                    <?php if(!empty($row['cfile_template'])): ?>
-                                                        <a href="<?php echo base_url('../' . $row['cfile_template']); ?>" target="_blank" class="btn btn-default btn-xs btn-action" download style="color:#dc2626;">
-                                                            <i class="fa fa-file-pdf-o"></i> Tải Mẫu PDF
+                                                    <?php if(!empty($row['cfile_template'])): 
+                                                        $ext_row = strtolower(pathinfo($row['cfile_template'], PATHINFO_EXTENSION));
+                                                        $icon_row = in_array($ext_row, array('doc', 'docx')) ? 'fa-file-word-o' : (in_array($ext_row, array('xls', 'xlsx')) ? 'fa-file-excel-o' : 'fa-file-pdf-o');
+                                                        $color_row = in_array($ext_row, array('doc', 'docx')) ? '#2563eb' : (in_array($ext_row, array('xls', 'xlsx')) ? '#16a34a' : '#dc2626');
+                                                    ?>
+                                                        <a href="<?php echo base_url('../' . $row['cfile_template']); ?>" target="_blank" class="btn btn-default btn-xs btn-action" download style="color:<?php echo $color_row; ?>;">
+                                                            <i class="fa <?php echo $icon_row; ?>"></i> Tải File Mẫu
                                                         </a>
                                                     <?php else: ?>
                                                         <span style="color:#94a3b8; font-size:12px;">Chưa có tệp</span>

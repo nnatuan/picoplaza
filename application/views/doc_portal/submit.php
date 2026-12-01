@@ -164,9 +164,15 @@
                             <?php echo htmlspecialchars($selected_type['cname']); ?>
                         </option>
                     </select>
-                    <div style="font-size:12.5px; color:#64748b; margin-top:6px; display:flex; align-items:center; gap:5px;">
+                    <div style="font-size:12.5px; color:#64748b; margin-top:6px; display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
                         <i class="fa-solid fa-lock" style="color:#ea580c;"></i> Đã chọn: <strong><?php echo htmlspecialchars($selected_type['cname']); ?></strong> 
                         <a href="<?php echo base_url('doc_portal/submit'); ?>" style="color:#ea580c; text-decoration:underline; font-weight:600; margin-left:6px;">(Chọn loại khác)</a>
+                        <?php if (!empty($selected_type['cfile_template'])): ?>
+                            <span style="color:#cbd5e1; margin:0 4px;">|</span>
+                            <a href="<?php echo base_url($selected_type['cfile_template']); ?>" target="_blank" download style="color:#2563eb; font-weight:700; text-decoration:underline; display:inline-flex; align-items:center; gap:4px;">
+                                <i class="fa-solid fa-file"></i> Tải File Mẫu
+                            </a>
+                        <?php endif; ?>
                     </div>
                 <?php else: ?>
                     <select name="nid_doc_type" class="form-control" required>
