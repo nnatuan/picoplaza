@@ -80,6 +80,9 @@ if (!function_exists('workflow_submit_document')) {
             'cstatus'         => 'IN_REVIEW',
             'ddate_submit'    => date('Y-m-d H:i:s')
         );
+        if (!empty($data['cfile_attachments'])) {
+            $submission_data['cfile_attachments'] = $data['cfile_attachments'];
+        }
 
         $ci->db->insert(Fget_ap_table('tdoc_submission'), $submission_data);
         $submission_id = $ci->db->insert_id();
@@ -172,7 +175,7 @@ if (!function_exists('workflow_submit_document')) {
 }
 
 if (!function_exists('workflow_dept_review')) {
-    function workflow_dept_review($submission_id, $dept_id, $staff_user_id, $action, $reason_note = '')
+    function workflow_dept_review($submission_id, $dept_id, $staff_user_id, $action, $reason_note = '', $defer_completed_telegram = false)
     {
         $ci =& get_instance();
         $ci->load->database();
@@ -236,6 +239,10 @@ if (!function_exists('workflow_dept_review')) {
             return array('status' => true, 'message' => 'Đã từ chối hồ sơ thành công.');
         } else {
             // Phòng ban Approved
+            $approve_log_note = '[' . $dept_name . '] Đã phê duyệt bước thẩm định chuyên môn.';
+            if (!empty(trim($reason_note))) {
+                $approve_log_note .= ' Ghi chú: ' . trim($reason_note);
+            }
             workflow_add_log(
                 $submission_id,
                 $staff_user_id,
@@ -243,7 +250,7 @@ if (!function_exists('workflow_dept_review')) {
                 'DEPT_APPROVE',
                 'IN_REVIEW',
                 'IN_REVIEW',
-                '[' . $dept_name . '] Đã phê duyệt bước thẩm định chuyên môn.'
+                $approve_log_note
             );
 
             // Kiểm tra xem tất cả phòng ban CÓ QUYỀN DUYỆT (cpermission = 'APPROVE') đã Approved hết chưa
@@ -259,6 +266,8 @@ if (!function_exists('workflow_dept_review')) {
                     break;
                 }
             }
+
+            $completed_pending_telegram = false;
 
             if ($all_approved && count($approve_steps) > 0) {
                 // Tự động chuyển trạng thái sang COMPLETED (Lược bỏ khâu Admin phê duyệt theo quy trình mới)
@@ -281,56 +290,18 @@ if (!function_exists('workflow_dept_review')) {
                 // Bắn thông báo hoàn tất cho khách hàng (kèm link văn bản xác nhận)
                 workflow_notify_customer_status($submission_id, 'COMPLETED');
 
-                // Bắn thông báo Telegram cho Admin về hồ sơ đã hoàn tất
-                $admin_group_raw = function_exists('get_value_by_config') ? get_value_by_config(24) : (function_exists('get_config_value') ? get_config_value(24) : '');
-                if (!empty($admin_group_raw) && function_exists('send_telegram_core')) {
-                    $sub_info = get_doc_submission_by_id($submission_id);
-                    $sub_code = !empty($sub_info['ccode']) ? $sub_info['ccode'] : $submission_id;
-                    $cust_name = !empty($sub_info['ccustomer_name']) ? $sub_info['ccustomer_name'] : '';
-                    $type_name = !empty($sub_info['doc_type_name']) ? $sub_info['doc_type_name'] : '';
-                    
-                    $admin_url = (strpos(base_url(), '/admin') !== false) ? rtrim(base_url(), '/') : rtrim(base_url(), '/') . '/admin';
-                    $frontend_base = (strpos(base_url(), '/admin') !== false) ? preg_replace('#/admin/?$#', '/', base_url()) : base_url();
-                    $frontend_base = rtrim($frontend_base, '/') . '/';
-                    $file_to_send = !empty($sub_info['cfile_approved']) ? $sub_info['cfile_approved'] : (!empty($sub_info['cfile_path']) ? $sub_info['cfile_path'] : '');
-                    $file_url = '';
-                    if (!empty($file_to_send)) {
-                        $file_url = (strpos($file_to_send, 'http://') === 0 || strpos($file_to_send, 'https://') === 0) 
-                            ? $file_to_send 
-                            : $frontend_base . ltrim($file_to_send, '/');
-                    }
-
-                    $msg = "<b>PICOSAIGON THÔNG BÁO</b>\n";
-                    $msg .= "<b>HỒ SƠ ĐÃ ĐƯỢC DUYỆT HOÀN TẤT</b>\n\n";
-                    $msg .= "📌 <b>Tiêu đề:</b> " . htmlspecialchars($sub_info['ctitle'], ENT_QUOTES, 'UTF-8') . "\n";
-                    $msg .= "👤 <b>Khách hàng:</b> " . htmlspecialchars($cust_name, ENT_QUOTES, 'UTF-8') . (!empty($sub_info['ccustomer_phone']) ? " (" . htmlspecialchars($sub_info['ccustomer_phone'], ENT_QUOTES, 'UTF-8') . ")" : "") . "\n";
-                    $msg .= "----------------------------------------\n";
-                    $msg .= "🏷️ <b>Mã hồ sơ:</b> #" . htmlspecialchars($sub_code, ENT_QUOTES, 'UTF-8') . "\n";
-                    $msg .= "📄 <b>Loại hồ sơ:</b> " . htmlspecialchars($type_name, ENT_QUOTES, 'UTF-8') . "\n";
-                    if (!empty($file_url)) {
-                        $msg .= "📎 <b>Tệp hồ sơ:</b> <a href=\"" . htmlspecialchars($file_url, ENT_QUOTES, 'UTF-8') . "\">Xem tệp hồ sơ</a>\n";
-                    }
-                    $msg .= "----------------------------------------\n";
-                    $msg .= "📋 <b>Trạng thái:</b> <u>ĐÃ HOÀN TẤT THẨM ĐỊNH</u>\n";
-                    $msg .= "⏰ <b>Thời gian hoàn tất:</b> " . date('d/m/Y H:i') . "\n";
-                    $msg .= "👉 <i>Vui lòng đăng nhập <a href=\"" . htmlspecialchars($admin_url, ENT_QUOTES, 'UTF-8') . "\">tại đây</a> để theo dõi hồ sơ.</i>";
-                    
-                    $admin_groups = explode(';', $admin_group_raw);
-                    $sent_admin_groups = array();
-                    foreach ($admin_groups as $ag_id) {
-                        $ag_id = trim($ag_id);
-                        if (!empty($ag_id) && !in_array($ag_id, $sent_admin_groups)) {
-                            $sent_admin_groups[] = $ag_id;
-                            @send_telegram_core($ag_id, $msg);
-                        }
-                    }
+                if ($defer_completed_telegram) {
+                    $completed_pending_telegram = true;
+                } else {
+                    workflow_notify_completed_telegram($submission_id);
                 }
-
-                // Bắn thông báo Telegram tới các phòng ban CHỈ XEM (VIEW) khi hồ sơ được thông qua hoàn tất
-                workflow_notify_view_depts_completed($submission_id);
             }
 
-            return array('status' => true, 'message' => 'Đã thẩm định thông qua.');
+            return array(
+                'status'                     => true,
+                'message'                    => 'Đã thẩm định thông qua.',
+                'completed_pending_telegram' => $completed_pending_telegram
+            );
         }
     }
 }
@@ -682,14 +653,12 @@ if (!function_exists('workflow_notify_new_submission')) {
 
                 $dept_msg = "<b>PICOSAIGON THÔNG BÁO</b>\n";
                 $dept_msg .= "<b>HỒ SƠ MỚI CẦN THẨM ĐỊNH</b>\n\n";
-                $dept_msg .= "📌 <b>Tiêu đề:</b> " . htmlspecialchars($sub['ctitle'], ENT_QUOTES, 'UTF-8') . "\n";
+                $dept_msg .= "📄 <b>Loại hồ sơ:</b> " . htmlspecialchars($sub['doc_type_name'], ENT_QUOTES, 'UTF-8') . "\n";
                 $dept_msg .= "👤 <b>Khách hàng:</b> " . htmlspecialchars($sub['ccustomer_name'], ENT_QUOTES, 'UTF-8') . (!empty($sub['ccustomer_phone']) ? " (" . htmlspecialchars($sub['ccustomer_phone'], ENT_QUOTES, 'UTF-8') . ")" : "") . "\n";
                 $dept_msg .= "----------------------------------------\n";
                 $dept_msg .= "🏷️ <b>Mã hồ sơ:</b> #" . htmlspecialchars($sub['ccode'], ENT_QUOTES, 'UTF-8') . "\n";
-                $dept_msg .= "📄 <b>Loại hồ sơ:</b> " . htmlspecialchars($sub['doc_type_name'], ENT_QUOTES, 'UTF-8') . "\n";
-                if (!empty($file_url)) {
-                    $dept_msg .= "📎 <b>Tệp hồ sơ:</b> <a href=\"" . htmlspecialchars($file_url, ENT_QUOTES, 'UTF-8') . "\">Xem tệp hồ sơ</a>\n";
-                }
+                $dept_msg .= "📌 <b>Tiêu đề:</b> " . htmlspecialchars($sub['ctitle'], ENT_QUOTES, 'UTF-8') . "\n";
+                $dept_msg .= build_telegram_files_line($sub, $frontend_base, false);
                 $dept_msg .= "----------------------------------------\n";
                 $dept_msg .= "📋 <b>Trạng thái:</b> <u>Chờ thẩm định</u>\n";
                 $dept_msg .= "⏰ <b>Thời gian nộp:</b> " . date('d/m/Y H:i', strtotime($sub['ddate_submit'])) . "\n";
@@ -716,14 +685,12 @@ if (!function_exists('workflow_notify_new_submission')) {
 
                 $admin_msg = "<b>PICOSAIGON THÔNG BÁO</b>\n";
                 $admin_msg .= "<b>HỒ SƠ MỚI CẦN THẨM ĐỊNH</b>\n\n";
-                $admin_msg .= "📌 <b>Tiêu đề:</b> " . htmlspecialchars($sub['ctitle'], ENT_QUOTES, 'UTF-8') . "\n";
+                $admin_msg .= "📄 <b>Loại hồ sơ:</b> " . htmlspecialchars($sub['doc_type_name'], ENT_QUOTES, 'UTF-8') . "\n";
                 $admin_msg .= "👤 <b>Khách hàng:</b> " . htmlspecialchars($sub['ccustomer_name'], ENT_QUOTES, 'UTF-8') . (!empty($sub['ccustomer_phone']) ? " (" . htmlspecialchars($sub['ccustomer_phone'], ENT_QUOTES, 'UTF-8') . ")" : "") . "\n";
                 $admin_msg .= "----------------------------------------\n";
                 $admin_msg .= "🏷️ <b>Mã hồ sơ:</b> #" . htmlspecialchars($sub['ccode'], ENT_QUOTES, 'UTF-8') . "\n";
-                $admin_msg .= "📄 <b>Loại hồ sơ:</b> " . htmlspecialchars($sub['doc_type_name'], ENT_QUOTES, 'UTF-8') . "\n";
-                if (!empty($file_url)) {
-                    $admin_msg .= "📎 <b>Tệp hồ sơ:</b> <a href=\"" . htmlspecialchars($file_url, ENT_QUOTES, 'UTF-8') . "\">Xem tệp hồ sơ</a>\n";
-                }
+                $admin_msg .= "📌 <b>Tiêu đề:</b> " . htmlspecialchars($sub['ctitle'], ENT_QUOTES, 'UTF-8') . "\n";
+                $admin_msg .= build_telegram_files_line($sub, $frontend_base, false);
                 $admin_msg .= "----------------------------------------\n";
                 $admin_msg .= "📋 <b>Trạng thái:</b> <u>Chờ thẩm định</u>\n";
                 $admin_msg .= "⏰ <b>Thời gian nộp:</b> " . date('d/m/Y H:i', strtotime($sub['ddate_submit'])) . "\n";
@@ -763,6 +730,188 @@ if (!function_exists('workflow_notify_new_submission')) {
             $receiver = array(array('cemail' => $sub['ccustomer_email'], 'cfullname' => $sub['ccustomer_name']));
             @send_mail_mailjet($receiver, $subject, $content);
         }
+    }
+}
+
+if (!function_exists('get_doc_submission_files')) {
+    /**
+     * Lấy toàn bộ danh sách tệp đính kèm của hồ sơ (tối đa 3 tệp: tệp chính + tệp bổ sung)
+     */
+    function get_doc_submission_files($submission, $prefer_approved_primary = false)
+    {
+        $files = array();
+        if (empty($submission)) return $files;
+
+        $primary = ($prefer_approved_primary && !empty($submission['cfile_approved']))
+            ? $submission['cfile_approved']
+            : (!empty($submission['cfile_path']) ? $submission['cfile_path'] : '');
+        if (!empty($primary)) {
+            $files[] = $primary;
+        }
+
+        if (!empty($submission['cfile_attachments'])) {
+            $decoded = json_decode($submission['cfile_attachments'], true);
+            if (is_array($decoded)) {
+                foreach ($decoded as $fp) {
+                    $fp = trim((string)$fp);
+                    if (!empty($fp) && !in_array($fp, $files)) {
+                        $files[] = $fp;
+                    }
+                }
+            }
+        }
+        return $files;
+    }
+}
+
+if (!function_exists('build_telegram_files_line')) {
+    function build_telegram_files_line($submission, $frontend_base, $prefer_approved_primary = false)
+    {
+        $files = get_doc_submission_files($submission, $prefer_approved_primary);
+        if (empty($files)) return '';
+
+        $links = array();
+        foreach ($files as $idx => $fp) {
+            $url = (strpos($fp, 'http://') === 0 || strpos($fp, 'https://') === 0)
+                ? $fp
+                : $frontend_base . ltrim($fp, '/');
+            $label = (count($files) === 1) ? 'Xem tệp hồ sơ' : ('Tệp ' . ($idx + 1));
+            $links[] = '<a href="' . htmlspecialchars($url, ENT_QUOTES, 'UTF-8') . '">' . $label . '</a>';
+        }
+
+        if (count($files) === 1) {
+            return "📎 <b>Tệp hồ sơ:</b> " . $links[0] . "\n";
+        }
+        return "📎 <b>Tệp hồ sơ (" . count($files) . " tệp):</b> " . implode(' | ', $links) . "\n";
+    }
+}
+
+if (!function_exists('get_doc_approval_notes')) {
+    /**
+     * Lấy danh sách ghi chú của các người duyệt đã phê duyệt hồ sơ (chỉ trả về các bước có ghi chú)
+     */
+    function get_doc_approval_notes($submission_id)
+    {
+        $steps = get_doc_approval_steps($submission_id);
+        $notes = array();
+        if (!empty($steps)) {
+            foreach ($steps as $st) {
+                if (isset($st['cpermission']) && $st['cpermission'] === 'VIEW') {
+                    continue;
+                }
+                if ($st['cstep_status'] === 'APPROVED' && !empty($st['creason_note'])) {
+                    $note_text = trim($st['creason_note']);
+                    if ($note_text === '') continue;
+                    $reviewer = !empty($st['staff_name']) ? trim($st['staff_name'])
+                        : (!empty($st['staff_username']) ? trim($st['staff_username'])
+                        : (!empty($st['dept_name']) ? trim($st['dept_name']) : 'Người duyệt'));
+                    $notes[] = array(
+                        'reviewer' => $reviewer,
+                        'dept'     => !empty($st['dept_name']) ? trim($st['dept_name']) : '',
+                        'note'     => $note_text
+                    );
+                }
+            }
+        }
+        return $notes;
+    }
+}
+
+if (!function_exists('workflow_notify_completed_telegram')) {
+    /**
+     * Gửi thông báo Telegram hoàn tất phê duyệt (ưu tiên file đã đóng dấu mộc đỏ cfile_approved)
+     * tới cả nhóm Ban Quản Trị / Admin (config 24) và TẤT CẢ các phòng ban tham gia (APPROVE + VIEW), chống trùng lặp nhóm.
+     */
+    function workflow_notify_completed_telegram($submission_id)
+    {
+        $ci =& get_instance();
+        $ci->load->database();
+
+        $sub = get_doc_submission_by_id($submission_id);
+        if (empty($sub)) return false;
+
+        if (!function_exists('send_telegram_core')) {
+            $ci->load->helper('ap_module');
+        }
+        if (!function_exists('send_telegram_core')) {
+            $ci->load->helper('ap_object');
+        }
+        if (!function_exists('send_telegram_core')) {
+            return false;
+        }
+
+        $admin_url = (strpos(base_url(), '/admin') !== false) ? rtrim(base_url(), '/') : rtrim(base_url(), '/') . '/admin';
+        $frontend_base = (strpos(base_url(), '/admin') !== false) ? preg_replace('#/admin/?$#', '/', base_url()) : base_url();
+        $frontend_base = rtrim($frontend_base, '/') . '/';
+
+        // Ưu tiên tệp đã có con dấu mộc đỏ nếu đã được lưu
+        $file_to_send = !empty($sub['cfile_approved']) ? $sub['cfile_approved'] : (!empty($sub['cfile_path']) ? $sub['cfile_path'] : '');
+        $file_url = '';
+        if (!empty($file_to_send)) {
+            $file_url = (strpos($file_to_send, 'http://') === 0 || strpos($file_to_send, 'https://') === 0)
+                ? $file_to_send
+                : $frontend_base . ltrim($file_to_send, '/');
+        }
+        $complete_time = !empty($sub['ddate_completed']) ? date('d/m/Y H:i', strtotime($sub['ddate_completed'])) : date('d/m/Y H:i');
+
+        $msg = "<b>PICOSAIGON THÔNG BÁO</b>\n";
+        $msg .= "<b>HỒ SƠ ĐÃ ĐƯỢC DUYỆT HOÀN TẤT</b>\n\n";
+        $msg .= "📄 <b>Loại hồ sơ:</b> " . htmlspecialchars($sub['doc_type_name'], ENT_QUOTES, 'UTF-8') . "\n";
+        $msg .= "👤 <b>Khách hàng:</b> " . htmlspecialchars($sub['ccustomer_name'], ENT_QUOTES, 'UTF-8') . (!empty($sub['ccustomer_phone']) ? " (" . htmlspecialchars($sub['ccustomer_phone'], ENT_QUOTES, 'UTF-8') . ")" : "") . "\n";
+        $msg .= "----------------------------------------\n";
+        $msg .= "🏷️ <b>Mã hồ sơ:</b> #" . htmlspecialchars($sub['ccode'], ENT_QUOTES, 'UTF-8') . "\n";
+        $msg .= "📌 <b>Tiêu đề:</b> " . htmlspecialchars($sub['ctitle'], ENT_QUOTES, 'UTF-8') . "\n";
+        $msg .= build_telegram_files_line($sub, $frontend_base, true);
+        $msg .= "----------------------------------------\n";
+        $msg .= "📋 <b>Trạng thái:</b> <u>ĐÃ HOÀN TẤT THẨM ĐỊNH</u>\n";
+        $approval_notes = function_exists('get_doc_approval_notes') ? get_doc_approval_notes($submission_id) : array();
+        if (!empty($approval_notes)) {
+            foreach ($approval_notes as $an) {
+                $msg .= "📝 <b>" . htmlspecialchars($an['reviewer'], ENT_QUOTES, 'UTF-8') . " ghi chú:</b> " . htmlspecialchars($an['note'], ENT_QUOTES, 'UTF-8') . "\n";
+            }
+        }
+        $msg .= "⏰ <b>Thời gian hoàn tất:</b> " . $complete_time . "\n";
+        $msg .= "👉 <i>Vui lòng đăng nhập <a href=\"" . htmlspecialchars($admin_url, ENT_QUOTES, 'UTF-8') . "\">tại đây</a> để theo dõi hồ sơ.</i>";
+
+        $sent_groups = array();
+
+        // 1. Gửi tới nhóm Ban Quản Trị / Admin (Config 24)
+        $admin_group_raw = function_exists('get_value_by_config') ? get_value_by_config(24) : (function_exists('get_config_value') ? get_config_value(24) : '');
+        if (!empty($admin_group_raw)) {
+            $admin_groups = explode(';', $admin_group_raw);
+            foreach ($admin_groups as $ag_id) {
+                $ag_id = trim($ag_id);
+                if (!empty($ag_id) && !in_array($ag_id, $sent_groups)) {
+                    $sent_groups[] = $ag_id;
+                    @send_telegram_core($ag_id, $msg);
+                }
+            }
+        }
+
+        // 2. Gửi tới TẤT CẢ các phòng ban tham gia hồ sơ (cả APPROVE và VIEW)
+        $query = "SELECT step.*, d.cname as dept_name, d.ctelegram_group_id 
+                  FROM " . Fget_ap_table('tdoc_approval_step') . " step
+                  LEFT JOIN " . Fget_ap_table('tdepartment') . " d ON step.nid_dept = d.nid
+                  WHERE step.nid_submission = " . (int)$submission_id;
+        $all_dept_steps = $ci->db->query($query)->result_array();
+
+        if (!empty($all_dept_steps)) {
+            foreach ($all_dept_steps as $vstep) {
+                $group_raw = !empty($vstep['ctelegram_group_id']) ? trim($vstep['ctelegram_group_id']) : '';
+                if (empty($group_raw)) continue;
+
+                $group_ids = explode(';', $group_raw);
+                foreach ($group_ids as $gid) {
+                    $gid = trim($gid);
+                    if (!empty($gid) && !in_array($gid, $sent_groups)) {
+                        $sent_groups[] = $gid;
+                        @send_telegram_core($gid, $msg);
+                    }
+                }
+            }
+        }
+
+        return true;
     }
 }
 
@@ -814,16 +963,20 @@ if (!function_exists('workflow_notify_all_depts_completed')) {
 
             $msg = "<b>PICOSAIGON THÔNG BÁO</b>\n";
             $msg .= "<b>HỒ SƠ ĐÃ ĐƯỢC DUYỆT HOÀN TẤT</b>\n\n";
-            $msg .= "📌 <b>Tiêu đề:</b> " . htmlspecialchars($sub['ctitle'], ENT_QUOTES, 'UTF-8') . "\n";
+            $msg .= "📄 <b>Loại hồ sơ:</b> " . htmlspecialchars($sub['doc_type_name'], ENT_QUOTES, 'UTF-8') . "\n";
             $msg .= "👤 <b>Khách hàng:</b> " . htmlspecialchars($sub['ccustomer_name'], ENT_QUOTES, 'UTF-8') . (!empty($sub['ccustomer_phone']) ? " (" . htmlspecialchars($sub['ccustomer_phone'], ENT_QUOTES, 'UTF-8') . ")" : "") . "\n";
             $msg .= "----------------------------------------\n";
             $msg .= "🏷️ <b>Mã hồ sơ:</b> #" . htmlspecialchars($sub['ccode'], ENT_QUOTES, 'UTF-8') . "\n";
-            $msg .= "📄 <b>Loại hồ sơ:</b> " . htmlspecialchars($sub['doc_type_name'], ENT_QUOTES, 'UTF-8') . "\n";
-            if (!empty($file_url)) {
-                $msg .= "📎 <b>Tệp hồ sơ:</b> <a href=\"" . htmlspecialchars($file_url, ENT_QUOTES, 'UTF-8') . "\">Xem tệp hồ sơ</a>\n";
-            }
+            $msg .= "📌 <b>Tiêu đề:</b> " . htmlspecialchars($sub['ctitle'], ENT_QUOTES, 'UTF-8') . "\n";
+            $msg .= build_telegram_files_line($sub, $frontend_base, true);
             $msg .= "----------------------------------------\n";
             $msg .= "📋 <b>Trạng thái:</b> <u>ĐÃ HOÀN TẤT THẨM ĐỊNH</u>\n";
+            $approval_notes = function_exists('get_doc_approval_notes') ? get_doc_approval_notes($submission_id) : array();
+            if (!empty($approval_notes)) {
+                foreach ($approval_notes as $an) {
+                    $msg .= "📝 <b>" . htmlspecialchars($an['reviewer'], ENT_QUOTES, 'UTF-8') . " ghi chú:</b> " . htmlspecialchars($an['note'], ENT_QUOTES, 'UTF-8') . "\n";
+                }
+            }
             $msg .= "⏰ <b>Thời gian hoàn tất:</b> " . $complete_time . "\n";
             $msg .= "👉 <i>Vui lòng đăng nhập <a href=\"" . htmlspecialchars($admin_url, ENT_QUOTES, 'UTF-8') . "\">tại đây</a> để theo dõi hồ sơ.</i>";
 
@@ -870,14 +1023,12 @@ if (!function_exists('workflow_notify_admin_waiting')) {
 
             $msg = "<b>PICOSAIGON THÔNG BÁO</b>\n";
             $msg .= "<b>HỒ SƠ ĐỦ ĐIỀU KIỆN CHỜ DUYỆT</b>\n\n";
-            $msg .= "📌 <b>Tiêu đề:</b> " . htmlspecialchars($sub['ctitle'], ENT_QUOTES, 'UTF-8') . "\n";
+            $msg .= "📄 <b>Loại hồ sơ:</b> " . htmlspecialchars($sub['doc_type_name'], ENT_QUOTES, 'UTF-8') . "\n";
             $msg .= "👤 <b>Khách hàng:</b> " . htmlspecialchars($sub['ccustomer_name'], ENT_QUOTES, 'UTF-8') . (!empty($sub['ccustomer_phone']) ? " (" . htmlspecialchars($sub['ccustomer_phone'], ENT_QUOTES, 'UTF-8') . ")" : "") . "\n";
             $msg .= "----------------------------------------\n";
             $msg .= "🏷️ <b>Mã hồ sơ:</b> #" . htmlspecialchars($sub['ccode'], ENT_QUOTES, 'UTF-8') . "\n";
-            $msg .= "📄 <b>Loại hồ sơ:</b> " . htmlspecialchars($sub['doc_type_name'], ENT_QUOTES, 'UTF-8') . "\n";
-            if (!empty($file_url)) {
-                $msg .= "📎 <b>Tệp hồ sơ:</b> <a href=\"" . htmlspecialchars($file_url, ENT_QUOTES, 'UTF-8') . "\">Xem tệp hồ sơ</a>\n";
-            }
+            $msg .= "📌 <b>Tiêu đề:</b> " . htmlspecialchars($sub['ctitle'], ENT_QUOTES, 'UTF-8') . "\n";
+            $msg .= build_telegram_files_line($sub, $frontend_base, true);
             $msg .= "----------------------------------------\n";
             $msg .= "📋 <b>Trạng thái:</b> <u>ĐÃ QUA THẨM ĐỊNH TOÀN BỘ PHÒNG BAN</u>\n";
             $msg .= "⏰ <b>Thời gian:</b> " . date('d/m/Y H:i') . "\n";
@@ -900,6 +1051,14 @@ if (!function_exists('workflow_notify_customer_status')) {
             $content = "Kính gửi Quý khách <strong>" . htmlspecialchars($sub['ccustomer_name']) . "</strong>,<br><br>";
             $content .= "Hệ thống PICO PLAZA xin thông báo về tình trạng hồ sơ <strong>#" . $sub['ccode'] . "</strong> (" . htmlspecialchars($sub['ctitle']) . "):<br><br>";
             $content .= "• <strong>Trạng thái:</strong> <strong style='color:" . ($status === 'COMPLETED' ? '#16a34a' : '#dc2626') . ";'>" . $status_text . "</strong><br>";
+            if ($status === 'COMPLETED' && function_exists('get_doc_approval_notes')) {
+                $approval_notes = get_doc_approval_notes($submission_id);
+                if (!empty($approval_notes)) {
+                    foreach ($approval_notes as $an) {
+                        $content .= "• <strong>" . htmlspecialchars($an['reviewer']) . " ghi chú:</strong> " . nl2br(htmlspecialchars($an['note'])) . "<br>";
+                    }
+                }
+            }
             if (!empty($reason)) {
                 $content .= "• <strong>Lý do / Phản hồi:</strong> " . nl2br(htmlspecialchars($reason)) . "<br>";
             }

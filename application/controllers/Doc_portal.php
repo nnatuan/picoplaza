@@ -153,61 +153,98 @@ class Doc_portal extends CI_Controller
             return;
         }
 
-        // Upload file scan/ảnh hồ sơ đã ký tay
-        $uploaded_file_path = '';
+        // Upload tối đa 3 tệp hồ sơ (PDF, Word DOC/DOCX, JPG, PNG)
+        $uploaded_files = array();
+        $allowed_exts   = array('pdf', 'doc', 'docx', 'jpg', 'jpeg', 'png');
+        $max_files      = 3;
+        $max_file_size  = 15 * 1024 * 1024;
 
-        // Kiểm tra lỗi upload PHP trước
-        if (isset($_FILES['file_document']['error']) && $_FILES['file_document']['error'] !== UPLOAD_ERR_OK) {
-            $err_code = $_FILES['file_document']['error'];
-            if ($err_code === UPLOAD_ERR_INI_SIZE || $err_code === UPLOAD_ERR_FORM_SIZE) {
-                $err_msg = 'Tệp đính kèm vượt quá dung lượng cho phép của máy chủ (tối đa 15MB). Vui lòng nén file PDF hoặc chọn tệp nhỏ hơn!';
-            } elseif ($err_code === UPLOAD_ERR_PARTIAL) {
-                $err_msg = 'Quá trình tải tệp bị gián đoạn do đường truyền mạng. Vui lòng thử lại!';
-            } elseif ($err_code === UPLOAD_ERR_NO_FILE) {
-                $err_msg = 'Bắt buộc tải lên bản scan/chụp ảnh hồ sơ đã ký!';
-            } else {
-                $err_msg = 'Lỗi tải tệp lên máy chủ (Mã lỗi: ' . $err_code . '). Vui lòng thử lại!';
+        $normalized_files = array();
+        if (isset($_FILES['file_document'])) {
+            $raw = $_FILES['file_document'];
+            if (is_array($raw['name'])) {
+                $cnt = count($raw['name']);
+                for ($i = 0; $i < $cnt; $i++) {
+                    if ($raw['name'][$i] === '' && isset($raw['error'][$i]) && $raw['error'][$i] === UPLOAD_ERR_NO_FILE) {
+                        continue;
+                    }
+                    $normalized_files[] = array(
+                        'name'     => $raw['name'][$i],
+                        'type'     => isset($raw['type'][$i]) ? $raw['type'][$i] : '',
+                        'tmp_name' => isset($raw['tmp_name'][$i]) ? $raw['tmp_name'][$i] : '',
+                        'error'    => isset($raw['error'][$i]) ? $raw['error'][$i] : UPLOAD_ERR_NO_FILE,
+                        'size'     => isset($raw['size'][$i]) ? $raw['size'][$i] : 0
+                    );
+                }
+            } elseif (!empty($raw['name']) || (isset($raw['error']) && $raw['error'] !== UPLOAD_ERR_NO_FILE)) {
+                $normalized_files[] = $raw;
             }
-            $this->return_submit_result(false, $err_msg, '', $doc_type_id);
+        }
+
+        if (empty($normalized_files)) {
+            $this->return_submit_result(false, 'Bắt buộc tải lên ít nhất 1 tệp hồ sơ đính kèm (PDF, Word DOC/DOCX, JPG, PNG)!', '', $doc_type_id);
             return;
         }
 
-        if (isset($_FILES['file_document']) && $_FILES['file_document']['name'] != '') {
-            $upload_dir = './upload/documents/' . date('Ym') . '/';
-            if (!is_dir($upload_dir)) {
-                @mkdir($upload_dir, 0777, true);
-            }
+        if (count($normalized_files) > $max_files) {
+            $this->return_submit_result(false, 'Chỉ được phép tải lên tối đa ' . $max_files . ' tệp đính kèm!', '', $doc_type_id);
+            return;
+        }
 
-            $ext = strtolower(pathinfo($_FILES['file_document']['name'], PATHINFO_EXTENSION));
-            $allowed_exts = array('pdf', 'jpg', 'jpeg', 'png');
-            if (!in_array($ext, $allowed_exts)) {
-                $this->return_submit_result(false, 'Chỉ chấp nhận tệp định dạng PDF, JPG, PNG!', '', $doc_type_id);
+        $upload_dir = './upload/documents/' . date('Ym') . '/';
+        if (!is_dir($upload_dir)) {
+            @mkdir($upload_dir, 0777, true);
+        }
+
+        foreach ($normalized_files as $idx => $fitem) {
+            if (isset($fitem['error']) && $fitem['error'] !== UPLOAD_ERR_OK) {
+                $err_code = $fitem['error'];
+                if ($err_code === UPLOAD_ERR_INI_SIZE || $err_code === UPLOAD_ERR_FORM_SIZE) {
+                    $err_msg = 'Tệp "' . htmlspecialchars($fitem['name']) . '" vượt quá dung lượng cho phép của máy chủ (tối đa 15MB/tệp)!';
+                } elseif ($err_code === UPLOAD_ERR_PARTIAL) {
+                    $err_msg = 'Quá trình tải tệp "' . htmlspecialchars($fitem['name']) . '" bị gián đoạn. Vui lòng thử lại!';
+                } else {
+                    $err_msg = 'Lỗi tải tệp "' . htmlspecialchars($fitem['name']) . '" lên máy chủ (Mã lỗi: ' . $err_code . ')!';
+                }
+                $this->return_submit_result(false, $err_msg, '', $doc_type_id);
                 return;
             }
 
-            $new_filename = 'doc_' . time() . '_' . rand(1000, 9999) . '.' . $ext;
+            $ext = strtolower(pathinfo($fitem['name'], PATHINFO_EXTENSION));
+            if (!in_array($ext, $allowed_exts)) {
+                $this->return_submit_result(false, 'Tệp "' . htmlspecialchars($fitem['name']) . '" không hợp lệ. Chỉ chấp nhận PDF, Word (DOC, DOCX), JPG, PNG!', '', $doc_type_id);
+                return;
+            }
+
+            if (isset($fitem['size']) && (int)$fitem['size'] > $max_file_size) {
+                $this->return_submit_result(false, 'Tệp "' . htmlspecialchars($fitem['name']) . '" vượt quá giới hạn tối đa 15MB/tệp!', '', $doc_type_id);
+                return;
+            }
+
+            $new_filename = 'doc_' . time() . '_' . ($idx + 1) . '_' . rand(1000, 9999) . '.' . $ext;
             $target_file  = $upload_dir . $new_filename;
 
-            if (move_uploaded_file($_FILES['file_document']['tmp_name'], $target_file)) {
-                $uploaded_file_path = 'upload/documents/' . date('Ym') . '/' . $new_filename;
+            if (move_uploaded_file($fitem['tmp_name'], $target_file)) {
+                $uploaded_files[] = 'upload/documents/' . date('Ym') . '/' . $new_filename;
             } else {
-                $this->return_submit_result(false, 'Không thể lưu tệp đính kèm. Vui lòng kiểm tra quyền thư mục upload hoặc thử lại!', '', $doc_type_id);
+                $this->return_submit_result(false, 'Không thể lưu tệp "' . htmlspecialchars($fitem['name']) . '". Vui lòng kiểm tra quyền thư mục upload hoặc thử lại!', '', $doc_type_id);
                 return;
             }
-        } else {
-            $this->return_submit_result(false, 'Bắt buộc tải lên bản scan/chụp ảnh hồ sơ đã ký!', '', $doc_type_id);
-            return;
         }
 
+        $uploaded_file_path = $uploaded_files[0];
+        $extra_files = array_slice($uploaded_files, 1);
+
         $submit_data = array(
-            'nid_user'        => $user_id,
-            'nid_doc_type'    => $doc_type_id,
-            'ccustomer_name'  => $cust_name,
-            'ccustomer_phone' => $cust_phone,
-            'ccustomer_email' => $cust_email,
-            'ctitle'          => $doc_title,
-            'cnote'           => $doc_note,
-            'cfile_path'      => $uploaded_file_path
+            'nid_user'          => $user_id,
+            'nid_doc_type'      => $doc_type_id,
+            'ccustomer_name'    => $cust_name,
+            'ccustomer_phone'   => $cust_phone,
+            'ccustomer_email'   => $cust_email,
+            'ctitle'            => $doc_title,
+            'cnote'             => $doc_note,
+            'cfile_path'        => $uploaded_file_path,
+            'cfile_attachments' => !empty($extra_files) ? json_encode($extra_files) : ''
         );
 
         $doc_code = workflow_submit_document($submit_data, true); // Gửi thông báo Telegram & Email ngay lập tức

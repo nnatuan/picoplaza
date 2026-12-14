@@ -313,9 +313,19 @@ if (typeof PDFLib === 'undefined') {
                     <div class="info-val"><?php echo htmlspecialchars($doc['ccustomer_name']); ?> (<?php echo htmlspecialchars($doc['ccustomer_phone']); ?>)</div>
                 </div>
                 <div class="info-item">
-                    <div class="info-label">Tệp gốc đã tải lên</div>
-                    <div class="info-val">
-                        <a href="<?php echo base_url($doc['cfile_path']); ?>" target="_blank" style="color:#ea580c; text-decoration:underline;"><i class="fa-solid fa-file-lines" style="margin-right: 4px;"></i> Xem tệp hồ sơ đính kèm</a>
+                    <?php $doc_files = function_exists('get_doc_submission_files') ? get_doc_submission_files($doc, false) : (!empty($doc['cfile_path']) ? array($doc['cfile_path']) : array()); ?>
+                    <div class="info-label">Tệp gốc đã tải lên (<?php echo count($doc_files); ?> tệp)</div>
+                    <div class="info-val" style="display:flex; flex-direction:column; gap:6px;">
+                        <?php foreach ($doc_files as $f_idx => $f_rel): 
+                            $f_ext = strtolower(pathinfo($f_rel, PATHINFO_EXTENSION));
+                            $f_icon = ($f_ext === 'pdf') ? 'fa-solid fa-file-pdf' : (in_array($f_ext, array('doc', 'docx')) ? 'fa-solid fa-file-word' : 'fa-solid fa-file-image');
+                            $f_color = ($f_ext === 'pdf') ? '#dc2626' : (in_array($f_ext, array('doc', 'docx')) ? '#2563eb' : '#16a34a');
+                            $f_label = (count($doc_files) === 1) ? 'Xem tệp hồ sơ đính kèm' : ('Tệp ' . ($f_idx + 1) . ' (' . strtoupper($f_ext) . ')');
+                        ?>
+                            <a href="<?php echo base_url($f_rel); ?>" target="_blank" style="color:#ea580c; text-decoration:underline; display:inline-flex; align-items:center; gap:6px; font-size:14px;">
+                                <i class="<?php echo $f_icon; ?>" style="color:<?php echo $f_color; ?>;"></i> <?php echo $f_label; ?>
+                            </a>
+                        <?php endforeach; ?>
                     </div>
                 </div>
             </div>
@@ -636,9 +646,29 @@ async function handleDownloadApproved(e) {
     if (btnText) btnText.innerText = 'Đang tải về...';
 
     try {
-        var isPdf = originalFileUrl.toLowerCase().indexOf('.pdf') !== -1;
-        var ext = isPdf ? 'pdf' : (originalFileUrl.toLowerCase().indexOf('.png') !== -1 ? 'png' : 'jpg');
+        var lowerUrl = originalFileUrl.toLowerCase();
+        var isPdf = lowerUrl.indexOf('.pdf') !== -1;
+        var isWord = lowerUrl.indexOf('.docx') !== -1 || lowerUrl.indexOf('.doc') !== -1;
+        var ext = isPdf ? 'pdf' : (lowerUrl.indexOf('.docx') !== -1 ? 'docx' : (lowerUrl.indexOf('.doc') !== -1 ? 'doc' : (lowerUrl.indexOf('.png') !== -1 ? 'png' : 'jpg')));
         var downloadFilename = 'Ho_so_xac_nhan_' + docCode + '.' + ext;
+
+        // Tệp Word (DOC/DOCX) tải trực tiếp không đóng dấu trên trình duyệt
+        if (isWord) {
+            var directUrl = approvedFileUrl || originalFileUrl;
+            var dlWord = document.createElement('a');
+            dlWord.href = directUrl;
+            dlWord.download = downloadFilename;
+            dlWord.target = '_blank';
+            document.body.appendChild(dlWord);
+            dlWord.click();
+            document.body.removeChild(dlWord);
+
+            btn.style.pointerEvents = 'auto';
+            btn.style.opacity = '1';
+            if (btnIcon) btnIcon.className = 'fa-solid fa-file-circle-check';
+            if (btnText) btnText.innerText = 'TẢI HỒ SƠ ĐÃ XÁC NHẬN';
+            return false;
+        }
 
         var res = await fetch(originalFileUrl);
         if (!res.ok) throw new Error('Không thể tải tệp gốc (' + res.status + ')');

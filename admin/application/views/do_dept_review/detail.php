@@ -64,27 +64,106 @@ if (typeof PDFLib === 'undefined') {
                             $has_approved = (!empty($submission['cfile_approved']) && file_exists(FCPATH . '../' . $submission['cfile_approved']));
                             $file_to_load = ($is_completed && $has_approved) ? $submission['cfile_approved'] : $submission['cfile_path'];
                             $file_ext = strtolower(pathinfo($file_to_load, PATHINFO_EXTENSION));
+                            $is_primary_word = in_array($file_ext, array('doc', 'docx'));
                             $file_url = base_url('../' . $file_to_load);
                             $raw_file_url = base_url('../' . $submission['cfile_path']);
+                            $all_doc_files = function_exists('get_doc_submission_files') ? get_doc_submission_files($submission, ($is_completed && $has_approved)) : array($file_to_load);
                         ?>
                         <div style="margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
                             <div>
-                                <span class="badge badge-secondary">Định dạng: <?php echo strtoupper($file_ext); ?></span>
-                                <?php if ($is_completed): ?>
+                                <span class="badge badge-secondary" id="badgeFileFormat">Định dạng: <?php echo strtoupper($file_ext); ?></span>
+                                <?php if (count($all_doc_files) > 1): ?>
+                                    <span class="badge badge-info" style="background:#0284c7; margin-left:4px;"><?php echo count($all_doc_files); ?> tệp đính kèm</span>
+                                <?php endif; ?>
+                                <?php if ($is_completed && !$is_primary_word): ?>
                                     <span class="badge badge-success" id="badgeStampStatus" style="background:#16a34a; font-size:12px; padding:4px 8px; margin-left:6px; font-weight:600;"><i class="fa fa-certificate"></i> ĐÃ HOÀN TẤT & ĐÓNG DẤU MỘC ĐỎ</span>
+                                <?php elseif ($is_completed): ?>
+                                    <span class="badge badge-success" id="badgeStampStatus" style="background:#16a34a; font-size:12px; padding:4px 8px; margin-left:6px; font-weight:600;"><i class="fa fa-check-circle"></i> ĐÃ HOÀN TẤT THẨM ĐỊNH</span>
                                 <?php endif; ?>
                             </div>
                             <a href="<?php echo $file_url; ?>" id="btnDownloadInAdmin" target="_blank" class="btn btn-sm btn-outline-primary" download><i class="fa fa-download"></i> Tải về máy</a>
                         </div>
 
+                        <?php if (count($all_doc_files) > 1): ?>
+                            <div style="margin-bottom: 10px; display: flex; flex-wrap: wrap; gap: 6px;" id="adminFileTabs">
+                                <?php foreach ($all_doc_files as $f_idx => $f_rel): 
+                                    $f_ext = strtolower(pathinfo($f_rel, PATHINFO_EXTENSION));
+                                    $f_url = base_url('../' . $f_rel);
+                                    $f_icon = ($f_ext === 'pdf') ? 'fa-file-pdf-o' : (in_array($f_ext, array('doc', 'docx')) ? 'fa-file-word-o' : 'fa-file-image-o');
+                                ?>
+                                    <button type="button"
+                                            class="btn btn-xs <?php echo $f_idx === 0 ? 'btn-primary' : 'btn-default'; ?> admin-file-tab-btn"
+                                            data-index="<?php echo $f_idx; ?>"
+                                            data-url="<?php echo htmlspecialchars($f_url); ?>"
+                                            data-ext="<?php echo htmlspecialchars($f_ext); ?>"
+                                            data-name="<?php echo htmlspecialchars(basename($f_rel)); ?>"
+                                            onclick="switchAdminDocTab(this)"
+                                            style="font-weight:600; padding:5px 10px;">
+                                        <i class="fa <?php echo $f_icon; ?>"></i> Tệp <?php echo ($f_idx + 1); ?> (<?php echo strtoupper($f_ext); ?>)
+                                    </button>
+                                <?php endforeach; ?>
+                            </div>
+                        <?php endif; ?>
+
                         <!-- Document Viewer -->
-                        <div style="background: #1e293b; border-radius: 8px; padding: 10px; min-height: 520px; display: flex; align-items: center; justify-content: center; position: relative;">
+                        <div id="adminDocViewerWrap" style="background: #1e293b; border-radius: 8px; padding: 10px; min-height: 520px; display: flex; align-items: center; justify-content: center; position: relative;">
                             <?php if ($file_ext === 'pdf'): ?>
                                 <iframe id="adminDocViewer" src="<?php echo $file_url; ?>" style="width: 100%; height: 600px; border: none; border-radius: 6px;"></iframe>
+                            <?php elseif (in_array($file_ext, array('doc', 'docx'))): ?>
+                                <div id="adminDocWordBox" style="text-align:center; color:#e2e8f0; padding:40px 20px;">
+                                    <div style="font-size:64px; color:#60a5fa; margin-bottom:14px;"><i class="fa fa-file-word-o"></i></div>
+                                    <h4 style="color:#ffffff; font-weight:700; margin-bottom:8px;">Tệp Văn Bản Word (.<?php echo strtoupper($file_ext); ?>)</h4>
+                                    <p style="color:#94a3b8; font-size:13.5px; margin-bottom:18px;"><?php echo htmlspecialchars(basename($file_to_load)); ?><br>Trình duyệt không hỗ trợ xem trực tiếp tệp Word. Vui lòng tải về máy để xem chi tiết.</p>
+                                    <a href="<?php echo $file_url; ?>" target="_blank" download class="btn btn-primary" style="font-weight:700; padding:9px 22px;"><i class="fa fa-download"></i> Tải Tệp Word Về Xem</a>
+                                </div>
                             <?php else: ?>
                                 <img id="adminDocImg" src="<?php echo $file_url; ?>" alt="Hồ sơ đính kèm" style="max-width: 100%; max-height: 600px; object-fit: contain; border-radius: 6px; box-shadow: 0 4px 12px rgba(0,0,0,0.3);">
                             <?php endif; ?>
                         </div>
+
+                        <?php if (count($all_doc_files) > 1): ?>
+                        <script type="text/javascript">
+                        window._primaryStampedBlobUrl = null;
+                        function switchAdminDocTab(btn) {
+                            var idx = parseInt(btn.getAttribute('data-index'), 10);
+                            var url = (idx === 0 && window._primaryStampedBlobUrl) ? window._primaryStampedBlobUrl : btn.getAttribute('data-url');
+                            var ext = (btn.getAttribute('data-ext') || '').toLowerCase();
+                            var fname = btn.getAttribute('data-name') || '';
+
+                            var allBtns = document.querySelectorAll('.admin-file-tab-btn');
+                            for (var i = 0; i < allBtns.length; i++) {
+                                allBtns[i].classList.remove('btn-primary');
+                                allBtns[i].classList.add('btn-default');
+                            }
+                            btn.classList.remove('btn-default');
+                            btn.classList.add('btn-primary');
+
+                            var badgeFmt = document.getElementById('badgeFileFormat');
+                            if (badgeFmt) badgeFmt.innerText = 'Định dạng: ' + ext.toUpperCase();
+
+                            var dlBtn = document.getElementById('btnDownloadInAdmin');
+                            if (dlBtn) {
+                                dlBtn.href = url;
+                                dlBtn.setAttribute('download', fname);
+                            }
+
+                            var wrap = document.getElementById('adminDocViewerWrap');
+                            if (!wrap) return;
+                            if (ext === 'pdf') {
+                                wrap.innerHTML = '<iframe id="adminDocViewer" src="' + url + '" style="width: 100%; height: 600px; border: none; border-radius: 6px;"></iframe>';
+                            } else if (ext === 'doc' || ext === 'docx') {
+                                wrap.innerHTML = '<div id="adminDocWordBox" style="text-align:center; color:#e2e8f0; padding:40px 20px;">'
+                                    + '<div style="font-size:64px; color:#60a5fa; margin-bottom:14px;"><i class="fa fa-file-word-o"></i></div>'
+                                    + '<h4 style="color:#ffffff; font-weight:700; margin-bottom:8px;">Tệp Văn Bản Word (.' + ext.toUpperCase() + ')</h4>'
+                                    + '<p style="color:#94a3b8; font-size:13.5px; margin-bottom:18px;">' + fname + '<br>Trình duyệt không hỗ trợ xem trực tiếp tệp Word. Vui lòng tải về máy để xem chi tiết.</p>'
+                                    + '<a href="' + url + '" target="_blank" download class="btn btn-primary" style="font-weight:700; padding:9px 22px;"><i class="fa fa-download"></i> Tải Tệp Word Về Xem</a>'
+                                    + '</div>';
+                            } else {
+                                wrap.innerHTML = '<img id="adminDocImg" src="' + url + '" alt="Hồ sơ đính kèm" style="max-width: 100%; max-height: 600px; object-fit: contain; border-radius: 6px; box-shadow: 0 4px 12px rgba(0,0,0,0.3);">';
+                            }
+                        }
+                        </script>
+                        <?php endif; ?>
                     </div>
                 </div>
             </div>
@@ -146,6 +225,12 @@ if (typeof PDFLib === 'undefined') {
                                 <input type="hidden" name="nid_submission" value="<?php echo $submission['nid']; ?>">
                                 <input type="hidden" name="nid_dept" value="<?php echo $current_step['nid_dept']; ?>">
                                 <input type="hidden" name="action" value="APPROVED">
+                                <div class="form-group" style="margin-bottom: 10px;">
+                                    <label style="font-size: 12.5px; font-weight: 600; color: #334155; margin-bottom: 4px;">
+                                        <i class="fa fa-pencil-square-o" style="color:#0284c7;"></i> Ghi chú người duyệt <span style="font-weight:normal; color:#94a3b8;">(không bắt buộc)</span>:
+                                    </label>
+                                    <textarea name="reason_note" class="form-control input-sm" rows="2" placeholder="Nhập ghi chú đính kèm khi phê duyệt (nếu có)..." style="font-size: 12.5px; resize: vertical;"></textarea>
+                                </div>
                                 <button type="submit" class="btn btn-success btn-sm btn-block" style="font-weight: 600; padding: 7px 12px; font-size: 13px;">
                                     <i class="fa fa-check"></i> PHÊ DUYỆT THÔNG QUA (APPROVE)
                                 </button>
@@ -210,6 +295,9 @@ if (typeof PDFLib === 'undefined') {
                                                 <i class="fa fa-user" style="color: #16a34a;"></i> Người duyệt: <strong style="color: #0f172a;"><?php echo htmlspecialchars($reviewer); ?></strong>
                                                 <?php if(!empty($action_time)): ?>
                                                     <span style="color: #94a3b8; font-size: 11px; margin-left: 3px;">• <?php echo $action_time; ?></span>
+                                                <?php endif; ?>
+                                                <?php if(!empty($st['creason_note'])): ?>
+                                                    <div style="font-style: italic; color: #047857; font-size: 11px; margin-top: 2px;">Ghi chú: <?php echo htmlspecialchars($st['creason_note']); ?></div>
                                                 <?php endif; ?>
                                             </div>
                                         <?php elseif($st['cstep_status'] == 'REJECTED'): ?>
@@ -485,17 +573,45 @@ function stampImageDocument(imgUrl, docCode, approvedDate, callback) {
 // Tự động kích hoạt đóng dấu và nạp ngay vào Document Viewer khi trang load
 (async function() {
     var hasApprovedServer = <?php echo $has_approved ? 'true' : 'false'; ?>;
+    var needSendTele = <?php echo !empty($pending_tele_completed) ? 'true' : 'false'; ?>;
     var rawFileUrl = '<?php echo $raw_file_url; ?>';
     var docCode = '<?php echo htmlspecialchars($submission["ccode"]); ?>';
     var approvedDate = '<?php echo !empty($submission["ddate_completed"]) ? date("d/m/Y", strtotime($submission["ddate_completed"])) : date("d/m/Y"); ?>';
     var saveUrl = '<?php echo base_url("index.php/do_dept_review/ajax_save_approved_file"); ?>';
-    var isPdf = rawFileUrl.toLowerCase().indexOf('.pdf') !== -1;
-    var ext = isPdf ? 'pdf' : (rawFileUrl.toLowerCase().indexOf('.png') !== -1 ? 'png' : 'jpg');
+    var sendTeleFallbackUrl = '<?php echo base_url("index.php/do_dept_review/ajax_send_completed_telegram"); ?>';
+    var lowerRawUrl = rawFileUrl.toLowerCase();
+    var isPdf = lowerRawUrl.indexOf('.pdf') !== -1;
+    var isImage = /\.(jpg|jpeg|png)(\?|$)/i.test(lowerRawUrl);
+    var isWord = /\.(doc|docx)(\?|$)/i.test(lowerRawUrl);
+    var ext = isPdf ? 'pdf' : 'jpg';
     var downloadFilename = 'Ho_so_xac_nhan_' + docCode + '.' + ext;
+    var badgeEl = document.getElementById('badgeStampStatus');
+    var teleSent = false;
 
-    // Nếu trên máy chủ đã có sẵn file đóng dấu hoàn tất, trình duyệt đã nạp trực tiếp file này
-    if (hasApprovedServer) {
+    async function triggerTeleFallback() {
+        if (!needSendTele || teleSent || !sendTeleFallbackUrl) return;
+        teleSent = true;
+        try {
+            var fd = new FormData();
+            fd.append('code', docCode);
+            await fetch(sendTeleFallbackUrl, {
+                method: 'POST',
+                headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                body: fd
+            });
+        } catch (eFb) {}
+    }
+
+    // Tệp Word hoặc tệp đã có bản đóng dấu trên server: bỏ qua đóng dấu trình duyệt, vẫn gửi Telegram nếu cần
+    if (hasApprovedServer || isWord || (!isPdf && !isImage)) {
+        if (needSendTele) {
+            await triggerTeleFallback();
+        }
         return;
+    }
+
+    if (needSendTele && badgeEl) {
+        badgeEl.innerHTML = '<i class="fa fa-spinner fa-spin"></i> ĐANG ĐÓNG DẤU MỘC ĐỎ & GỬI TELEGRAM...';
     }
 
     try {
@@ -518,6 +634,7 @@ function stampImageDocument(imgUrl, docCode, approvedDate, callback) {
 
         if (finalBlob) {
             var stampedBlobUrl = URL.createObjectURL(finalBlob);
+            window._primaryStampedBlobUrl = stampedBlobUrl;
 
             // Nạp ngay file đã đóng dấu vào iframe hoặc img viewer
             var viewer = document.getElementById('adminDocViewer');
@@ -536,22 +653,38 @@ function stampImageDocument(imgUrl, docCode, approvedDate, callback) {
                 btnDownload.download = downloadFilename;
             }
 
-            // Tự động lưu ngầm bản có dấu lên server nếu chưa có
+            // Tự động lưu bản có dấu lên server và gửi thông báo Telegram đính kèm file đã đóng dấu
             if (saveUrl) {
                 try {
                     var formData = new FormData();
                     formData.append('code', docCode);
                     formData.append('stamped_file', finalBlob, downloadFilename);
-                    fetch(saveUrl, {
+                    if (needSendTele) {
+                        formData.append('send_tele', '1');
+                    }
+                    var saveRes = await fetch(saveUrl, {
                         method: 'POST',
                         headers: { 'X-Requested-With': 'XMLHttpRequest' },
                         body: formData
-                    }).catch(function(err) {});
+                    });
+                    if (saveRes && saveRes.ok) {
+                        var saveJson = await saveRes.json().catch(function() { return null; });
+                        if (saveJson && saveJson.status && needSendTele) {
+                            teleSent = true;
+                        }
+                    }
                 } catch (ePost) {}
             }
         }
     } catch (e) {
         console.error('[ADMIN STAMP ERROR]', e);
+    } finally {
+        if (needSendTele && !teleSent) {
+            await triggerTeleFallback();
+        }
+        if (badgeEl) {
+            badgeEl.innerHTML = '<i class="fa fa-certificate"></i> ĐÃ HOÀN TẤT & ĐÓNG DẤU MỘC ĐỎ';
+        }
     }
 })();
 </script>

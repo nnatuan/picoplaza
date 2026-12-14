@@ -64,6 +64,12 @@ class Do_dept_review extends CI_Controller
         }
         $is_all_approved = (count($need_approve_steps) > 0 && $approved_count === count($need_approve_steps));
 
+        $pending_tele_completed = false;
+        if (!empty($_SESSION['pending_tele_completed_sub_id']) && (int)$_SESSION['pending_tele_completed_sub_id'] === $submission_id) {
+            $pending_tele_completed = true;
+            unset($_SESSION['pending_tele_completed_sub_id']);
+        }
+
         // Tự động đồng bộ sang COMPLETED nếu hồ sơ đã đủ điều kiện hoàn tất thẩm định
         if ($submission['cstatus'] !== 'REJECTED' && ($submission['cstatus'] === 'COMPLETED' || $submission['cstatus'] === 'WAITING_ADMIN' || $is_all_approved)) {
             if ($submission['cstatus'] !== 'COMPLETED') {
@@ -87,10 +93,8 @@ class Do_dept_review extends CI_Controller
                     'Hồ sơ đã được phê duyệt thông qua hoàn tất bởi các phòng ban chuyên môn.'
                 );
 
-                // Gửi thông báo Telegram cho các phòng ban Chỉ xem để phối hợp tác nghiệp
-                if (function_exists('workflow_notify_view_depts_completed')) {
-                    workflow_notify_view_depts_completed($submission_id);
-                }
+                // Trì hoãn gửi Telegram chờ đóng dấu mộc đỏ hoàn tất trên trình duyệt
+                $pending_tele_completed = true;
             }
         }
 
@@ -107,14 +111,15 @@ class Do_dept_review extends CI_Controller
         $is_admin = (function_exists('has_staff_role') && has_staff_role('admin')) || (!empty($user_row['cisadmin']) && (int)$user_row['cisadmin'] === 1);
         $can_review = $is_admin || ($user_dept === $dept_id);
 
-        $data['can_review']   = $can_review;
-        $data['user_dept']    = $user_dept;
-        $data['is_admin']     = $is_admin;
-        $data['submission']   = $submission;
-        $data['current_step'] = $current_step;
-        $data['all_steps']    = $all_steps;
-        $data['logs']         = get_doc_logs($submission_id);
-        $data['menu_active']  = 'dept_review';
+        $data['can_review']             = $can_review;
+        $data['user_dept']              = $user_dept;
+        $data['is_admin']               = $is_admin;
+        $data['submission']             = $submission;
+        $data['current_step']           = $current_step;
+        $data['all_steps']              = $all_steps;
+        $data['logs']                   = get_doc_logs($submission_id);
+        $data['pending_tele_completed'] = $pending_tele_completed;
+        $data['menu_active']            = 'dept_review';
 
         $this->load->view('do_dept_review/detail', $data);
     }
@@ -150,10 +155,13 @@ class Do_dept_review extends CI_Controller
             return;
         }
 
-        $res = workflow_dept_review($submission_id, $dept_id, $staff_user_id, $action, $reason_note);
+        $res = workflow_dept_review($submission_id, $dept_id, $staff_user_id, $action, $reason_note, true);
 
         if ($res['status']) {
             $_SESSION['flash_msg'] = 'Thành công: ' . $res['message'];
+            if (!empty($res['completed_pending_telegram'])) {
+                $_SESSION['pending_tele_completed_sub_id'] = (int)$submission_id;
+            }
         } else {
             $_SESSION['flash_error'] = 'Lỗi: ' . $res['message'];
         }
@@ -233,13 +241,60 @@ class Do_dept_review extends CI_Controller
             $this->db->where('nid', (int)$submission['nid']);
             $this->db->update(Fget_ap_table('tdoc_submission'), $update_data);
 
+            $send_tele = (int)$this->input->post('send_tele');
+            $telegram_sent = false;
+            if ($send_tele === 1 && function_exists('workflow_notify_completed_telegram')) {
+                $telegram_sent = (bool)workflow_notify_completed_telegram($submission['nid']);
+            }
+
             header('Content-Type: application/json; charset=utf-8');
-            echo json_encode(array('status' => true, 'message' => 'Đã lưu file xác nhận có đóng dấu', 'file_url' => base_url('../' . $saved_rel_path)));
+            echo json_encode(array(
+                'status'        => true,
+                'message'       => 'Đã lưu file xác nhận có đóng dấu',
+                'file_url'      => base_url('../' . $saved_rel_path),
+                'telegram_sent' => $telegram_sent
+            ));
             return;
         }
 
         header('Content-Type: application/json; charset=utf-8');
         echo json_encode(array('status' => false, 'message' => 'Lỗi lưu file'));
+    }
+
+    /**
+     * AJAX dự phòng gửi thông báo Telegram hoàn tất (khi đã có sẵn file mộc đỏ hoặc đóng dấu client gặp lỗi)
+     */
+    function ajax_send_completed_telegram()
+    {
+        if (session_status() == PHP_SESSION_ACTIVE) {
+            @session_write_close();
+        }
+
+        $code = trim((string)$this->input->post('code'));
+        if (empty($code)) {
+            header('Content-Type: application/json; charset=utf-8');
+            echo json_encode(array('status' => false, 'message' => 'Mã hồ sơ trống'));
+            return;
+        }
+
+        $submission = get_doc_submission_by_code($code);
+        if (empty($submission) || $submission['cstatus'] !== 'COMPLETED') {
+            header('Content-Type: application/json; charset=utf-8');
+            echo json_encode(array('status' => false, 'message' => 'Hồ sơ không hợp lệ hoặc chưa hoàn tất'));
+            return;
+        }
+
+        $sent = false;
+        if (function_exists('workflow_notify_completed_telegram')) {
+            $sent = (bool)workflow_notify_completed_telegram($submission['nid']);
+        }
+
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(array(
+            'status'  => $sent,
+            'message' => $sent ? 'Đã gửi thông báo Telegram hoàn tất' : 'Không thể gửi thông báo Telegram'
+        ));
+        return;
     }
 
     /**

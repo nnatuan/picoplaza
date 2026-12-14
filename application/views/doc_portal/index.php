@@ -536,7 +536,7 @@
             <div class="step-item">
                 <div class="step-number">2</div>
                 <h4>Scan/Upload hồ sơ</h4>
-                <p>Chụp ảnh hoặc scan file đã ký và tải lên hệ thống với định dạng PDF/JPG/PNG.</p>
+                <p>Chụp ảnh, scan hoặc tải file Word đã điền lên hệ thống (PDF/DOC/DOCX/JPG/PNG, tối đa 3 tệp).</p>
             </div>
             <div class="step-item">
                 <div class="step-number">3</div>

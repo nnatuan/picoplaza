@@ -52,3 +52,133 @@
 
 ### Trạng thái / Lưu ý:
 - Đã hoàn tất thay đổi icon đồng nhất trên toàn bộ frontend portal.
+
+
+---
+
+# Cập nhật (01/12/2026): Hoán đổi vị trí Tiêu đề và Loại hồ sơ trong thông báo Telegram hoàn tất duyệt
+
+### Yêu cầu:
+- Hoán đổi vị trí dòng `Tiêu đề` và `Loại hồ sơ` trong mẫu thông báo Telegram `PICOSAIGON THÔNG BÁO - HỒ SƠ ĐÃ ĐƯỢC DUYỆT HOÀN TẤT`, giữ nguyên nội dung.
+
+### Giải pháp & Thay đổi:
+- **`admin/application/helpers/workflow_helper.php` (dòng 816–822)** & **`application/helpers/workflow_helper.php` (dòng 815–821):**
+  - Trong hàm `workflow_notify_all_depts_completed()`, đưa dòng `📄 Loại hồ sơ` lên đầu (trên `Khách hàng`) và chuyển dòng `📌 Tiêu đề` xuống dưới `Mã hồ sơ`.
+
+### Trạng thái / Lưu ý:
+- Đã cập nhật đồng bộ cả hai file helper (admin và frontend).
+
+
+---
+
+# Cập nhật (01/12/2026): Đính kèm tệp đã đóng dấu mộc đỏ "★ ĐÃ DUYỆT ★" trong thông báo Telegram hoàn tất
+
+### Yêu cầu:
+- Khắc phục việc link "Xem tệp hồ sơ" trong thông báo Telegram `HỒ SƠ ĐÃ ĐƯỢC DUYỆT HOÀN TẤT` bị trỏ về file gốc chưa có mộc đỏ `BAN QUẢN LÝ PICO PLAZA - ★ ĐÃ DUYỆT ★`.
+
+### Nguyên nhân:
+- Trước đây `workflow_dept_review()` gửi Telegram ngay khi vừa đổi `cstatus = COMPLETED`, trước khi trình duyệt load `do_dept_review/detail.php` để đóng mộc đỏ (bằng `PDFLib`/Canvas) và gọi `ajax_save_approved_file()` lưu `cfile_approved`. Vì `cfile_approved` còn rỗng tại thời điểm gửi nên hệ thống fallback về file gốc `cfile_path`.
+
+### Giải pháp & Thay đổi:
+- **`admin/application/helpers/workflow_helper.php` & `application/helpers/workflow_helper.php`:**
+  - Thêm hàm dùng chung `workflow_notify_completed_telegram($submission_id)` (gửi cho cả nhóm Admin config 24 và tất cả phòng ban tham gia, chống trùng nhóm, đồng bộ thứ tự `Loại hồ sơ` / `Tiêu đề`, ưu tiên `cfile_approved`).
+  - Thêm tham số `$defer_completed_telegram = false` cho `workflow_dept_review()` để hỗ trợ trì hoãn gửi Telegram chờ đóng mộc đỏ hoàn tất.
+- **`admin/application/controllers/Do_dept_review.php`:**
+  - `process_action()`: truyền `$defer_completed_telegram = true` và lưu cờ `$_SESSION['pending_tele_completed_sub_id']` khi hồ sơ vừa chuyển `COMPLETED`.
+  - `detail()`: đọc và xóa cờ session, truyền `$pending_tele_completed` sang view.
+  - `ajax_save_approved_file()`: sau khi lưu file mộc đỏ vào `cfile_approved`, nếu nhận `send_tele = 1` thì gọi `workflow_notify_completed_telegram()` ngay với link file có mộc.
+  - Thêm `ajax_send_completed_telegram()`: endpoint dự phòng nếu file mộc đã có sẵn hoặc đóng dấu client gặp lỗi để không bao giờ sót thông báo Telegram.
+- **`admin/application/views/do_dept_review/detail.php`:**
+  - Cập nhật script tự động đóng dấu truyền `send_tele = 1` khi upload bản có mộc đỏ lên `ajax_save_approved_file`, kèm hiển thị trạng thái và fallback an toàn trong khối `finally`.
+
+### Trạng thái / Lưu ý:
+- Đã hoàn tất cập nhật đồng bộ cả Admin và Frontend helper, controller và view chi tiết thẩm định.
+
+
+---
+
+# Cập nhật (01/12/2026): Điều chỉnh thông báo overlay khi khách hàng nộp hồ sơ
+
+### Yêu cầu:
+- Đổi nội dung thông báo khi tải tệp xong ngoài frontend từ `Tệp đã truyền tải xong. Máy chủ đang ghi lưu CSDL & gửi thông báo Telegram...` thành `Tệp đã truyền tải xong. Hệ thống đang xử lý dữ liệu, vui lòng đợi trong giây lát...`.
+
+### Giải pháp & Thay đổi:
+- **`application/views/doc_portal/submit.php` (dòng 421):** Cập nhật text gán cho `overlayDesc.innerText` khi tiến trình upload đạt 100%.
+
+### Trạng thái / Lưu ý:
+- Đã hoàn tất cập nhật.
+
+
+---
+
+# Cập nhật (01/12/2026): Hoán đổi vị trí Tiêu đề và Loại hồ sơ cho toàn bộ thông báo Telegram khác
+
+### Yêu cầu:
+- Đồng bộ hoán đổi vị trí `Tiêu đề` và `Loại hồ sơ` cho tất cả các mẫu thông báo Telegram còn lại (`HỒ SƠ MỚI CẦN THẨM ĐỊNH`, `HỒ SƠ ĐỦ ĐIỀU KIỆN CHỜ DUYỆT`).
+
+### Giải pháp & Thay đổi:
+- **`admin/application/helpers/workflow_helper.php` & `application/helpers/workflow_helper.php`:**
+  - Cập nhật `workflow_notify_new_submission()` (cả bản gửi phòng ban và bản gửi Admin) và `workflow_notify_admin_waiting()` đưa `📄 Loại hồ sơ` lên đầu và `📌 Tiêu đề` xuống dưới `🏷️ Mã hồ sơ`.
+
+### Trạng thái / Lưu ý:
+- Toàn bộ các mẫu thông báo Telegram của luồng thẩm định hồ sơ đã đồng bộ 100%.
+
+
+---
+
+# Cập nhật (01/12/2026): Thêm trường ghi chú cho người duyệt và hiển thị trong thông báo
+
+### Yêu cầu:
+- Thêm ô nhập ghi chú nhỏ trên trang `/admin/index.php/do_dept_review/detail/` để người duyệt ghi chú khi phê duyệt.
+- Nếu có ghi chú, hiển thị thêm dòng `$tên_người_duyệt ghi chú: $note` trong thông báo.
+
+### Giải pháp & Thay đổi:
+- **`admin/application/views/do_dept_review/detail.php`:**
+  - Thêm `<textarea name="reason_note" rows="2">` (không bắt buộc) ngay trên nút `PHÊ DUYỆT THÔNG QUA (APPROVE)` (tận dụng cột `creason_note` sẵn có của bảng `tdoc_approval_step`, không cần sửa DB).
+  - Hiển thị ghi chú người duyệt ngay dưới tên người duyệt trong khung "Tiến Độ Các Phòng Ban".
+- **`admin/application/helpers/workflow_helper.php` & `application/helpers/workflow_helper.php`:**
+  - Thêm hàm `get_doc_approval_notes($submission_id)` lấy danh sách ghi chú của các bước `APPROVED`.
+  - Hiển thị `📝 {$reviewer} ghi chú: {$note}` trong thông báo Telegram hoàn tất (`workflow_notify_completed_telegram`, `workflow_notify_all_depts_completed`) và `• {$reviewer} ghi chú: {$note}` trong email kết quả (`workflow_notify_customer_status`).
+  - Ghi nhận kèm nội dung ghi chú vào log `DEPT_APPROVE`.
+
+### Trạng thái / Lưu ý:
+- Không phát sinh thay đổi cấu trúc CSDL. Nếu người duyệt để trống ô ghi chú thì thông báo giữ nguyên như cũ.
+
+
+---
+
+# Cập nhật (08/12/2026): Tạm tắt (rem) toàn bộ gửi Telegram để test
+
+### Yêu cầu:
+- Tạm thời rem hết các chỗ gửi Telegram trên toàn hệ thống để người dùng tự test không bắn tin vào nhóm thật.
+
+### Giải pháp & Thay đổi:
+- **`application/helpers/ap_module_helper.php`** (`send_telegram_core`, `send_telegram_multi`): Comment toàn bộ phần gửi cURL và trả về `TRUE` ngay lập tức.
+- **`admin/application/helpers/ap_object_helper.php`** (`send_telegram_core`, `send_telegram_multi`): Comment toàn bộ phần gửi cURL và trả về `TRUE` ngay lập tức.
+
+### Trạng thái / Lưu ý:
+- Đang ở chế độ **TẠM TẮT TELEGRAM** (có đánh dấu `// [TẠM TẮT GỬI TELEGRAM ĐỂ TEST]`). Nhớ mở lại sau khi test xong / trước khi đưa lên bản chính thức.
+
+
+---
+
+# Cập nhật (08/12/2026): Hỗ trợ upload Word (DOC, DOCX) và tối đa 3 tệp khi khách hàng nộp hồ sơ
+
+### Yêu cầu:
+- Kiểm tra và bổ sung cho phép khách hàng upload tệp Word (`.doc`, `.docx`), thêm nhãn Word/DOC trên giao diện, và nâng giới hạn upload lên tối đa 3 tệp/hồ sơ.
+
+### Giải pháp & Thay đổi:
+- **CSDL (SQL):** Thêm cột `cfile_attachments` (`TEXT NULL`) vào bảng `picoplaza_tdoc_submission` (file SQL: `chat_history/sql/2026-12-08_add-cfile-attachments-doc-submission.sql`). Tệp 1 giữ nguyên ở `cfile_path`, tệp 2–3 lưu JSON ở `cfile_attachments`.
+- **`application/views/doc_portal/submit.php` & `index.php`:**
+  - Cập nhật nhãn `PDF, DOC, DOCX, JPG, PNG` và `Tối đa 3 tệp (Mỗi tệp tối đa 15MB)`.
+  - Nâng cấp input `file_document[]` (`multiple`), quản lý mảng tệp đã chọn (hỗ trợ chọn nhiều lần hoặc kéo thả, đếm số lượng `X/3`, icon theo định dạng, nút xóa từng tệp).
+- **`application/controllers/Doc_portal.php`:**
+  - `process_submit()`: chấp nhận `.pdf, .doc, .docx, .jpg, .jpeg, .png`, kiểm tra tối đa 3 tệp và 15MB/tệp, lưu tệp 1 vào `cfile_path` và tệp 2–3 vào `cfile_attachments`.
+- **`application/helpers/workflow_helper.php` & `admin/application/helpers/workflow_helper.php`:**
+  - Lưu `cfile_attachments` trong `workflow_submit_document()`, thêm `get_doc_submission_files()` và `build_telegram_files_line()` để hiển thị đủ link 1–3 tệp trong thông báo Telegram.
+- **`application/views/doc_portal/track.php`, `admin/application/views/do_dept_review/detail.php`, `admin/application/views/do_doc_submission/detail.php`:**
+  - Hiển thị đầy đủ danh sách 1–3 tệp (có tab chuyển tệp trực tiếp trong CMS Admin).
+  - Xử lý hiển thị thẻ tải tệp Word gọn đẹp thay vì vỡ ảnh `<img>`, bỏ qua đóng dấu canvas/PDF với file Word nhưng vẫn đảm bảo kích hoạt thông báo Telegram.
+
+### Trạng thái / Lưu ý:
+- Cần chạy câu SQL `ALTER TABLE picoplaza_tdoc_submission ADD COLUMN cfile_attachments ...` trên cả DB local và host demo trước khi test upload 2–3 tệp.

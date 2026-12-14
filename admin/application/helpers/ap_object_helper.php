@@ -1814,6 +1814,10 @@ function get_admin_emails()
  */
 function send_telegram_core($chat_id, $message_text)
 {
+    // [TẠM TẮT GỬI TELEGRAM ĐỂ TEST]
+    return TRUE;
+
+    /*
     $chat_id = trim($chat_id);
     if (empty($chat_id) || empty($message_text)) return FALSE;
     
@@ -1902,6 +1906,7 @@ function send_telegram_core($chat_id, $message_text)
     }
     
     return $response;
+    */
 }
 
 /**
@@ -1975,6 +1980,10 @@ function send_viber_core($receiver_id, $message_text)
  */
 function send_telegram_multi($messages = array())
 {
+    // [TẠM TẮT GỬI TELEGRAM ĐỂ TEST]
+    return TRUE;
+
+    /*
     if (empty($messages) || !is_array($messages)) return FALSE;
     
     $bot_token = "8829107476:AAEJlU-4xdYDBffuMmNM5LDTyXN6L9VUD5A";
@@ -2031,6 +2040,7 @@ function send_telegram_multi($messages = array())
     }
     curl_multi_close($mh);
     return TRUE;
+    */
 }
 
 /**
