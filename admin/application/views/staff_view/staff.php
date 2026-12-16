@@ -110,14 +110,30 @@
                                 </div>
                             </div>
 
+                            <!-- Checkbox cho phép duyệt hồ sơ trực tiếp qua Telegram -->
+                            <div class="item form-group" id="tele_approve_row" style="<?php echo $is_doc_reviewer ? '' : 'display:none;'; ?>">
+                                <label class="col-form-label col-md-2 col-sm-2 label-align" style="color:#0284c7; font-weight:bold;">
+                                    <i class="fa fa-paper-plane"></i> Duyệt qua Telegram
+                                </label>
+                                <div class="col-md-8 col-sm-8">
+                                    <label style="cursor:pointer; font-weight:normal; display:inline-flex; align-items:center; gap:8px; background:#f0f9ff; border:1px solid #bae6fd; padding:8px 14px; border-radius:6px; margin-bottom:0;">
+                                        <input type="checkbox" name="nis_tele_approve" value="1" id="nis_tele_approve" <?php echo (!empty($nis_tele_approve) && (int)$nis_tele_approve === 1) ? 'checked' : ''; ?> style="width:16px; height:16px; cursor:pointer;">
+                                        <span><strong style="color:#0369a1;">Cho phép duyệt hồ sơ trực tiếp trên Telegram</strong> <span class="text-muted" style="font-size:12px;">(Yêu cầu nhập đúng Telegram Chat ID bên dưới)</span></span>
+                                    </label>
+                                </div>
+                            </div>
+
                             <script type="text/javascript">
                                 function onRoleChange() {
                                     var docReviewerCb = document.getElementById('role_doc_reviewer');
                                     var deptRow = document.getElementById('dept_selection_row');
+                                    var teleRow = document.getElementById('tele_approve_row');
                                     if (docReviewerCb && docReviewerCb.checked) {
                                         deptRow.style.display = '';
+                                        if (teleRow) teleRow.style.display = '';
                                     } else {
                                         deptRow.style.display = 'none';
+                                        if (teleRow) teleRow.style.display = 'none';
                                     }
                                 }
                             </script>

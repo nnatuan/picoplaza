@@ -22,6 +22,7 @@ class Do_staff extends CI_Controller
     var $m_cbof_crole        = '';
     var $m_arr_crole         = array(); // ĐÃ THÊM: Mảng chứa nhiều vai trò
     var $m_cbof_nid_dept     = 0; // ĐÃ THÊM: ID Phòng ban công tác
+    var $m_nis_tele_approve  = 0; // ĐÃ THÊM: Cho phép duyệt hồ sơ qua Telegram
     var $m_cbof_cstatus      = '1';
     
     var $m_error_msg         = '';
@@ -101,6 +102,7 @@ class Do_staff extends CI_Controller
             $has_doc_reviewer    = in_array('doc_reviewer', $this->m_arr_crole);
             
             $this->m_cbof_nid_dept       = ($has_doc_reviewer && isset($_POST['cbof_nid_dept'])) ? (int)$_POST['cbof_nid_dept'] : 0;
+            $this->m_nis_tele_approve    = ($has_doc_reviewer && isset($_POST['nis_tele_approve']) && $_POST['nis_tele_approve'] == '1') ? 1 : 0;
             $this->m_cbof_cstatus        = $_POST['cbof_cstatus'];
         }
     }
@@ -147,6 +149,7 @@ class Do_staff extends CI_Controller
                 $this->m_cbof_crole          = $row['crole'];
                 $this->m_arr_crole           = !empty($row['crole']) ? array_map('trim', explode(',', $row['crole'])) : array();
                 $this->m_cbof_nid_dept       = isset($row['nid_dept']) ? (int)$row['nid_dept'] : 0;
+                $this->m_nis_tele_approve    = isset($row['nis_tele_approve']) ? (int)$row['nis_tele_approve'] : 0;
                 $this->m_cbof_cstatus        = $row['cstatus'];
             }
         }
@@ -166,6 +169,7 @@ class Do_staff extends CI_Controller
             'dbirthday'        => !empty($this->m_txt_dbirthday) ? $this->m_txt_dbirthday : NULL,
             'crole'            => implode(',', $this->m_arr_crole),
             'nid_dept'         => $has_doc_reviewer ? (int)$this->m_cbof_nid_dept : 0,
+            'nis_tele_approve' => $has_doc_reviewer ? (int)$this->m_nis_tele_approve : 0,
             'cstatus'          => $this->m_cbof_cstatus
         );
 
@@ -208,6 +212,7 @@ class Do_staff extends CI_Controller
         $data['cbof_crole']         = $this->m_cbof_crole;
         $data['arr_crole']          = $this->m_arr_crole;
         $data['cbof_nid_dept']      = $this->m_cbof_nid_dept;
+        $data['nis_tele_approve']   = $this->m_nis_tele_approve;
         $data['departments']        = function_exists('get_all_departments') ? get_all_departments() : array();
         $data['cbof_cstatus']       = $this->m_cbof_cstatus;
 

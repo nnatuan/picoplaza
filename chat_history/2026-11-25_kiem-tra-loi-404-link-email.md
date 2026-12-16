@@ -182,3 +182,40 @@
 
 ### Trạng thái / Lưu ý:
 - Cần chạy câu SQL `ALTER TABLE picoplaza_tdoc_submission ADD COLUMN cfile_attachments ...` trên cả DB local và host demo trước khi test upload 2–3 tệp.
+
+
+---
+
+# Cập nhật (14/12/2026): Duyệt hồ sơ trực tiếp trên Telegram bằng Webhook
+
+### Yêu cầu:
+- Thêm checkbox **Cho phép duyệt hồ sơ trực tiếp trên Telegram** cho nhân sự có vai trò `Phê duyệt hồ sơ (Thẩm định phòng ban)`.
+- Khi gửi thông báo `HỒ SƠ MỚI CẦN THẨM ĐỊNH` kèm nút `✅ Chấp nhận` / `❌ Từ chối`.
+- Webhook kiểm tra `ID Telegram` (`ctelegram_chat_id`) + quyền duyệt: bấm **Chấp nhận** thì kích hoạt `workflow_dept_review()` như CMS Admin và xóa nút không cho duyệt lại; bấm **Từ chối** thì bỏ qua.
+
+### Giải pháp & Thay đổi:
+- **CSDL (SQL):** Thêm cột `nis_tele_approve TINYINT(1) NOT NULL DEFAULT 0` vào `picoplaza_tuser` (`chat_history/sql/2026-12-14_add-nis-tele-approve-tuser.sql`).
+- **CMS Nhân sự (`admin/application/controllers/Do_staff.php`, `admin/application/views/staff_view/staff.php`):** Thêm và lưu checkbox `nis_tele_approve` hiển thị khi chọn vai trò `doc_reviewer`.
+- **Gửi nút duyệt (`ap_module_helper.php`, `ap_object_helper.php`, `workflow_helper.php`):** Hỗ trợ `$reply_markup` trong `send_telegram_core()` và gắn 2 nút `doc_approve:{submission_id}:{dept_id}` / `doc_reject:{submission_id}:{dept_id}` cho tin nhắn gửi phòng ban duyệt.
+- **Webhook (`application/controllers/Telegram_webhook.php`):** Xác thực `ctelegram_chat_id`, kiểm tra `nis_tele_approve = 1` & đúng phòng ban, kiểm tra trạng thái `PENDING`/`IN_REVIEW`, gọi `workflow_dept_review()` và xóa nút bấm sau khi duyệt.
+
+### Trạng thái / Lưu ý:
+- Cần chạy file SQL `2026-12-14_add-nis-tele-approve-tuser.sql`, đăng ký Webhook URL `https://domain/telegram_webhook` với Telegram Bot, và bật lại `send_telegram_core()` khi test thực tế.
+- Đã bổ sung thêm luồng **Từ chối trực tiếp trên Telegram** qua `ForceReply` trong `Telegram_webhook.php` (hỏi lý do từ chối -> gọi `workflow_dept_review(..., 'REJECTED', $reason)` -> xóa prompt & nút bấm -> cập nhật tin nhắn gốc kèm lý do từ chối).
+
+
+---
+
+# Cập nhật (14/12/2026): Đã bật lại gửi Telegram trên toàn hệ thống
+
+- Đã gỡ bỏ đoạn tạm tắt (`// [TẠM TẮT GỬI TELEGRAM ĐỂ TEST]`) trong `send_telegram_core()` và `send_telegram_multi()` tại `application/helpers/ap_module_helper.php` và `admin/application/helpers/ap_object_helper.php`.
+
+
+---
+
+# Cập nhật (14/12/2026): Tách 1 tệp hồ sơ chính (đóng mộc) và tối đa 5 tệp đính kèm
+
+- **`application/views/doc_portal/submit.php` & `index.php`:** Tách thành 2 ô upload:
+  1. `Tệp Hồ Sơ Scan / Ảnh (PDF, DOC, DOCX, JPG, PNG) *` (bắt buộc 1 tệp — lưu vào `cfile_path` để đóng dấu mộc đỏ).
+  2. `Hồ Sơ Đính Kèm` (không bắt buộc — tối đa 5 tệp, lưu JSON vào `cfile_attachments`).
+- **`application/controllers/Doc_portal.php`:** Cập nhật `process_submit()` xử lý riêng `file_document` (1 tệp chính) và `file_attachments[]` (0–5 tệp đính kèm).

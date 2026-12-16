@@ -273,16 +273,27 @@
                 <label class="form-label">Tệp Hồ Sơ Scan / Ảnh (PDF, DOC, DOCX, JPG, PNG) <span class="req">*</span></label>
                 <div class="file-upload-box" id="file_upload_box" onclick="document.getElementById('file_input').click();">
                     <div style="font-size: 36px; margin-bottom: 8px; color: #ea580c;"><i class="fa-solid fa-cloud-arrow-up"></i></div>
-                    <div style="font-weight: 700; color: #0f172a; font-size: 15px;">Bấm vào đây để chọn tệp hoặc kéo thả file vào</div>
-                    <div style="font-size: 13px; color: #64748b; margin-top: 4px;">Chấp nhận file PDF, Word (DOC, DOCX), JPG, PNG — <strong>Tối đa 3 tệp</strong> (Mỗi tệp tối đa 15MB)</div>
-                    <div id="file_count_badge" style="margin-top: 8px; font-size: 12.5px; font-weight: 700; color: #0284c7; display: none;"></div>
+                    <div style="font-weight: 700; color: #0f172a; font-size: 15px;">Bấm vào đây để chọn tệp chính hoặc kéo thả file vào</div>
+                    <div style="font-size: 13px; color: #64748b; margin-top: 4px;">Chấp nhận 1 tệp PDF, Word (DOC, DOCX), JPG, PNG (Dung lượng tối đa 15MB)</div>
+                    <div id="file_selected_name" style="margin-top: 10px; font-weight: 700; color: #16a34a;"></div>
                 </div>
-                <input type="file" id="file_input" name="file_document[]" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png" multiple style="display:none;" onchange="handleFileSelect(this)">
-                <div id="file_selected_list" class="selected-files-list" style="display:none;"></div>
+                <input type="file" id="file_input" name="file_document" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png" style="display:none;" onchange="showPrimaryFileName(this)">
                 <div style="margin-top: 8px; font-size: 12px; color: #64748b; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;">
-                    <span><i class="fa-solid fa-circle-info" style="color: #ea580c;"></i> Có thể chọn 1 đến 3 tệp (PDF, Word DOC/DOCX, JPG, PNG). Khuyến khích mỗi tệp dưới 5MB</span>
-                    <span style="color:#94a3b8;"><i class="fa-solid fa-shield-halved"></i> Tối đa 3 tệp • 15MB/tệp</span>
+                    <span><i class="fa-solid fa-circle-info" style="color: #ea580c;"></i> Khuyến khích gửi file dưới 5MB để tải lên nhanh chóng và ổn định</span>
+                    <span style="color:#94a3b8;"><i class="fa-solid fa-shield-halved"></i> Giới hạn tối đa 15MB</span>
                 </div>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label">Hồ Sơ Đính Kèm <span style="font-weight:normal; color:#64748b;">(Không bắt buộc — Tối đa 5 tệp)</span></label>
+                <div class="file-upload-box" id="attach_upload_box" onclick="document.getElementById('attach_input').click();" style="padding: 20px;">
+                    <div style="font-size: 26px; margin-bottom: 6px; color: #0284c7;"><i class="fa-solid fa-paperclip"></i></div>
+                    <div style="font-weight: 700; color: #0f172a; font-size: 14px;">Bấm để chọn hoặc kéo thả các tệp đính kèm khác (nếu có)</div>
+                    <div style="font-size: 12.5px; color: #64748b; margin-top: 3px;">Hỗ trợ PDF, Word (DOC, DOCX), JPG, PNG — Tối đa 5 tệp (15MB/tệp)</div>
+                    <div id="attach_count_badge" style="margin-top: 6px; font-size: 12.5px; font-weight: 700; color: #0284c7; display: none;"></div>
+                </div>
+                <input type="file" id="attach_input" name="file_attachments[]" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png" multiple style="display:none;" onchange="handleAttachSelect(this)">
+                <div id="attach_selected_list" class="selected-files-list" style="display:none;"></div>
             </div>
 
             <button type="submit" id="btn_submit_doc" class="btn-submit"><i class="fa-solid fa-paper-plane" style="margin-right: 8px;"></i> Gửi Hồ Sơ Ngay</button>
@@ -323,10 +334,10 @@
 </style>
 
 <script>
-var MAX_DOC_FILES = 3;
+var MAX_ATTACH_FILES = 5;
 var MAX_DOC_FILE_SIZE = 15 * 1024 * 1024;
 var ALLOWED_DOC_EXTS = ['pdf', 'doc', 'docx', 'jpg', 'jpeg', 'png'];
-var selectedDocFiles = [];
+var selectedAttachFiles = [];
 
 function escapeHtmlText(str) {
     return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -339,12 +350,44 @@ function getFileTypeIcon(filename) {
     return '<i class="fa-solid fa-file-image" style="color:#16a34a; font-size:18px;"></i>';
 }
 
-function renderSelectedFiles() {
-    var listEl = document.getElementById('file_selected_list');
-    var badgeEl = document.getElementById('file_count_badge');
+function showPrimaryFileName(input) {
+    var nameEl = document.getElementById('file_selected_name');
+    if (!input || !input.files || !input.files[0]) {
+        if (nameEl) nameEl.innerHTML = '';
+        return;
+    }
+    var file = input.files[0];
+    var sizeMB = (file.size / (1024 * 1024)).toFixed(2);
+    var ext = file.name.split('.').pop().toLowerCase();
+
+    var alertEl = document.getElementById('client_error_alert');
+    if (alertEl) alertEl.style.display = 'none';
+
+    if (ALLOWED_DOC_EXTS.indexOf(ext) === -1) {
+        alert('Chỉ chấp nhận tệp định dạng PDF, Word (DOC, DOCX), JPG, PNG!');
+        input.value = '';
+        if (nameEl) nameEl.innerHTML = '';
+        return;
+    }
+    if (file.size > MAX_DOC_FILE_SIZE) {
+        alert('Tệp bạn chọn có dung lượng ' + sizeMB + ' MB, vượt quá giới hạn 15MB!');
+        input.value = '';
+        if (nameEl) nameEl.innerHTML = '<span style="color:#dc2626;"><i class="fa-solid fa-circle-xmark"></i> Tệp quá lớn (' + sizeMB + ' MB) - Vượt mức 15MB!</span>';
+        return;
+    }
+    var isLarge = file.size > 5 * 1024 * 1024;
+    var sizeColor = isLarge ? '#ea580c' : '#16a34a';
+    if (nameEl) {
+        nameEl.innerHTML = getFileTypeIcon(file.name) + ' <span style="color:' + sizeColor + ';">Đã chọn: ' + escapeHtmlText(file.name) + ' (' + sizeMB + ' MB)</span>';
+    }
+}
+
+function renderAttachFiles() {
+    var listEl = document.getElementById('attach_selected_list');
+    var badgeEl = document.getElementById('attach_count_badge');
     if (!listEl) return;
 
-    if (selectedDocFiles.length === 0) {
+    if (selectedAttachFiles.length === 0) {
         listEl.style.display = 'none';
         listEl.innerHTML = '';
         if (badgeEl) {
@@ -356,42 +399,35 @@ function renderSelectedFiles() {
 
     if (badgeEl) {
         badgeEl.style.display = 'block';
-        badgeEl.innerHTML = '<i class="fa-solid fa-circle-check" style="color:#16a34a;"></i> Đã chọn ' + selectedDocFiles.length + '/' + MAX_DOC_FILES + ' tệp' + (selectedDocFiles.length < MAX_DOC_FILES ? ' (Bấm để thêm tệp)' : ' (Đã đủ số lượng tối đa)');
+        badgeEl.innerHTML = '<i class="fa-solid fa-circle-check" style="color:#16a34a;"></i> Đã đính kèm ' + selectedAttachFiles.length + '/' + MAX_ATTACH_FILES + ' tệp';
     }
 
     var html = '';
-    for (var i = 0; i < selectedDocFiles.length; i++) {
-        var f = selectedDocFiles[i];
+    for (var i = 0; i < selectedAttachFiles.length; i++) {
+        var f = selectedAttachFiles[i];
         var sizeMB = (f.size / (1024 * 1024)).toFixed(2);
-        var isLarge = f.size > 5 * 1024 * 1024;
-        var warnHtml = isLarge ? ' <span style="color:#ea580c; font-weight:600;">(Tệp lớn)</span>' : '';
         html += '<div class="selected-file-item">'
               + '  <div class="selected-file-info">'
               +      getFileTypeIcon(f.name)
               + '    <span class="selected-file-name" title="' + escapeHtmlText(f.name) + '">' + escapeHtmlText(f.name) + '</span>'
-              + '    <span class="selected-file-size">(' + sizeMB + ' MB)' + warnHtml + '</span>'
+              + '    <span class="selected-file-size">(' + sizeMB + ' MB)</span>'
               + '  </div>'
-              + '  <button type="button" class="btn-remove-file" onclick="removeSelectedFile(' + i + ')" title="Xóa tệp này"><i class="fa-solid fa-xmark"></i></button>'
+              + '  <button type="button" class="btn-remove-file" onclick="removeAttachFile(' + i + ')" title="Xóa tệp này"><i class="fa-solid fa-xmark"></i></button>'
               + '</div>';
     }
-
     listEl.innerHTML = html;
     listEl.style.display = 'flex';
 }
 
-function removeSelectedFile(idx) {
-    if (idx >= 0 && idx < selectedDocFiles.length) {
-        selectedDocFiles.splice(idx, 1);
-        renderSelectedFiles();
+function removeAttachFile(idx) {
+    if (idx >= 0 && idx < selectedAttachFiles.length) {
+        selectedAttachFiles.splice(idx, 1);
+        renderAttachFiles();
     }
 }
 
-function addDocFiles(fileList) {
+function addAttachFiles(fileList) {
     if (!fileList || fileList.length === 0) return;
-
-    var alertEl = document.getElementById('client_error_alert');
-    if (alertEl) alertEl.style.display = 'none';
-
     var errors = [];
     for (var i = 0; i < fileList.length; i++) {
         var file = fileList[i];
@@ -399,39 +435,35 @@ function addDocFiles(fileList) {
         var sizeMB = (file.size / (1024 * 1024)).toFixed(2);
 
         if (ALLOWED_DOC_EXTS.indexOf(ext) === -1) {
-            errors.push('"' + file.name + '": Chỉ chấp nhận tệp PDF, Word (DOC, DOCX), JPG, PNG!');
+            errors.push('"' + file.name + '": Chỉ chấp nhận PDF, Word (DOC, DOCX), JPG, PNG!');
             continue;
         }
         if (file.size > MAX_DOC_FILE_SIZE) {
             errors.push('"' + file.name + '" (' + sizeMB + ' MB): Vượt quá giới hạn 15MB/tệp!');
             continue;
         }
-        if (selectedDocFiles.length >= MAX_DOC_FILES) {
-            errors.push('Chỉ được tải lên tối đa ' + MAX_DOC_FILES + ' tệp đính kèm!');
+        if (selectedAttachFiles.length >= MAX_ATTACH_FILES) {
+            errors.push('Hồ sơ đính kèm chỉ được tải lên tối đa ' + MAX_ATTACH_FILES + ' tệp!');
             break;
         }
-
         var isDup = false;
-        for (var j = 0; j < selectedDocFiles.length; j++) {
-            if (selectedDocFiles[j].name === file.name && selectedDocFiles[j].size === file.size) {
+        for (var j = 0; j < selectedAttachFiles.length; j++) {
+            if (selectedAttachFiles[j].name === file.name && selectedAttachFiles[j].size === file.size) {
                 isDup = true;
                 break;
             }
         }
         if (!isDup) {
-            selectedDocFiles.push(file);
+            selectedAttachFiles.push(file);
         }
     }
-
-    renderSelectedFiles();
-    if (errors.length > 0) {
-        alert(errors.join('\n'));
-    }
+    renderAttachFiles();
+    if (errors.length > 0) alert(errors.join('\n'));
 }
 
-function handleFileSelect(input) {
+function handleAttachSelect(input) {
     if (input && input.files && input.files.length > 0) {
-        addDocFiles(input.files);
+        addAttachFiles(input.files);
         input.value = '';
     }
 }
@@ -506,26 +538,28 @@ document.addEventListener('DOMContentLoaded', function() {
                 return;
             }
 
-            if (!selectedDocFiles || selectedDocFiles.length === 0) {
-                alert('Vui lòng chọn ít nhất 1 tệp hồ sơ đính kèm (PDF, Word DOC/DOCX, JPG, PNG)!');
+            if (!fileInput || !fileInput.files || fileInput.files.length === 0) {
+                alert('Vui lòng chọn Tệp Hồ Sơ Scan / Ảnh chính (*)!');
                 return;
             }
 
-            if (selectedDocFiles.length > MAX_DOC_FILES) {
-                alert('Chỉ được tải lên tối đa ' + MAX_DOC_FILES + ' tệp đính kèm!');
+            var primaryFile = fileInput.files[0];
+            if (primaryFile.size > MAX_DOC_FILE_SIZE) {
+                alert('Tệp hồ sơ chính (' + (primaryFile.size / (1024 * 1024)).toFixed(2) + ' MB) vượt quá giới hạn 15MB!');
                 return;
             }
 
-            var totalBytes = 0;
-            for (var fi = 0; fi < selectedDocFiles.length; fi++) {
-                if (selectedDocFiles[fi].size > MAX_DOC_FILE_SIZE) {
-                    var fMB = (selectedDocFiles[fi].size / (1024 * 1024)).toFixed(2);
-                    alert('Tệp "' + selectedDocFiles[fi].name + '" (' + fMB + ' MB) vượt quá giới hạn 15MB!');
+            var totalBytes = primaryFile.size;
+            for (var fi = 0; fi < selectedAttachFiles.length; fi++) {
+                if (selectedAttachFiles[fi].size > MAX_DOC_FILE_SIZE) {
+                    var fMB = (selectedAttachFiles[fi].size / (1024 * 1024)).toFixed(2);
+                    alert('Tệp đính kèm "' + selectedAttachFiles[fi].name + '" (' + fMB + ' MB) vượt quá giới hạn 15MB!');
                     return;
                 }
-                totalBytes += selectedDocFiles[fi].size;
+                totalBytes += selectedAttachFiles[fi].size;
             }
             var totalMB = (totalBytes / (1024 * 1024)).toFixed(2);
+            var totalCount = 1 + selectedAttachFiles.length;
 
             // Đóng cảnh báo lỗi cũ
             var alertEl = document.getElementById('client_error_alert');
@@ -540,13 +574,13 @@ document.addEventListener('DOMContentLoaded', function() {
                 submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin" style="margin-right: 8px;"></i> Đang gửi dữ liệu...';
             }
             if (overlayTitle) overlayTitle.innerText = 'Đang Tải Lên & Xử Lý Hồ Sơ...';
-            if (overlayDesc) overlayDesc.innerText = 'Đang truyền tải ' + selectedDocFiles.length + ' tệp (' + totalMB + ' MB) lên máy chủ...';
+            if (overlayDesc) overlayDesc.innerText = 'Đang truyền tải ' + totalCount + ' tệp (' + totalMB + ' MB) lên máy chủ...';
             if (progressBytes) progressBytes.innerText = '0 MB / ' + totalMB + ' MB';
 
             var formData = new FormData(submitForm);
-            formData.delete('file_document[]');
-            for (var fk = 0; fk < selectedDocFiles.length; fk++) {
-                formData.append('file_document[]', selectedDocFiles[fk]);
+            formData.delete('file_attachments[]');
+            for (var fk = 0; fk < selectedAttachFiles.length; fk++) {
+                formData.append('file_attachments[]', selectedAttachFiles[fk]);
             }
             formData.append('is_ajax', '1');
 
@@ -706,7 +740,40 @@ document.addEventListener('DOMContentLoaded', function() {
 
             var dt = e.dataTransfer;
             if (dt && dt.files && dt.files.length > 0) {
-                addDocFiles(dt.files);
+                try {
+                    var dataTransfer = new DataTransfer();
+                    dataTransfer.items.add(dt.files[0]);
+                    fileInput.files = dataTransfer.files;
+                } catch(err) {
+                    fileInput.files = dt.files;
+                }
+                showPrimaryFileName(fileInput);
+            }
+        }, false);
+    }
+
+    var attachBox = document.getElementById('attach_upload_box');
+    if (attachBox) {
+        ['dragenter', 'dragover'].forEach(function(eventName) {
+            attachBox.addEventListener(eventName, function(e) {
+                e.preventDefault();
+                e.stopPropagation();
+                attachBox.classList.add('dragover');
+            }, false);
+        });
+        ['dragleave', 'dragend'].forEach(function(eventName) {
+            attachBox.addEventListener(eventName, function(e) {
+                e.preventDefault();
+                e.stopPropagation();
+                attachBox.classList.remove('dragover');
+            }, false);
+        });
+        attachBox.addEventListener('drop', function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            attachBox.classList.remove('dragover');
+            if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+                addAttachFiles(e.dataTransfer.files);
             }
         }, false);
     }

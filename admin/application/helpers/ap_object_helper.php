@@ -1812,12 +1812,8 @@ function get_admin_emails()
  * Gửi tin nhắn qua API Telegram Bot (Core)
  *-------------------------------------------------------------------
  */
-function send_telegram_core($chat_id, $message_text)
+function send_telegram_core($chat_id, $message_text, $reply_markup = null)
 {
-    // [TẠM TẮT GỬI TELEGRAM ĐỂ TEST]
-    return TRUE;
-
-    /*
     $chat_id = trim($chat_id);
     if (empty($chat_id) || empty($message_text)) return FALSE;
     
@@ -1837,7 +1833,7 @@ function send_telegram_core($chat_id, $message_text)
         return $last_res;
     }
     
-    $bot_token = "8829107476:AAEJlU-4xdYDBffuMmNM5LDTyXN6L9VUD5A"; // Điền Token Bot Telegram vào đây
+    $bot_token = "9152891058:AAEZjG7tB6YmjUtnGwTffcD70yXMrszdzsM"; // Điền Token Bot Telegram vào đây
     $url = "https://api.telegram.org/bot" . $bot_token . "/sendMessage";
     
     $data = array(
@@ -1845,6 +1841,9 @@ function send_telegram_core($chat_id, $message_text)
         'text'       => $message_text,
         'parse_mode' => 'HTML'
     );
+    if (!empty($reply_markup)) {
+        $data['reply_markup'] = is_string($reply_markup) ? $reply_markup : json_encode($reply_markup, JSON_UNESCAPED_UNICODE);
+    }
     
     $ch = curl_init();
     curl_setopt($ch, CURLOPT_URL, $url);
@@ -1906,7 +1905,6 @@ function send_telegram_core($chat_id, $message_text)
     }
     
     return $response;
-    */
 }
 
 /**
@@ -1980,10 +1978,6 @@ function send_viber_core($receiver_id, $message_text)
  */
 function send_telegram_multi($messages = array())
 {
-    // [TẠM TẮT GỬI TELEGRAM ĐỂ TEST]
-    return TRUE;
-
-    /*
     if (empty($messages) || !is_array($messages)) return FALSE;
     
     $bot_token = "8829107476:AAEJlU-4xdYDBffuMmNM5LDTyXN6L9VUD5A";
@@ -2040,7 +2034,6 @@ function send_telegram_multi($messages = array())
     }
     curl_multi_close($mh);
     return TRUE;
-    */
 }
 
 /**

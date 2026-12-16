@@ -663,8 +663,17 @@ if (!function_exists('workflow_notify_new_submission')) {
                 $dept_msg .= "⏰ <b>Thời gian nộp:</b> " . date('d/m/Y H:i', strtotime($sub['ddate_submit'])) . "\n";
                 $dept_msg .= "👉 <i>Vui lòng đăng nhập <a href=\"" . htmlspecialchars($admin_url, ENT_QUOTES, 'UTF-8') . "\">tại đây</a> để theo dõi hồ sơ.</i>";
 
+                $reply_markup = array(
+                    'inline_keyboard' => array(
+                        array(
+                            array('text' => '✅ Chấp nhận', 'callback_data' => 'doc_approve:' . (int)$submission_id . ':' . (int)$step['nid_dept']),
+                            array('text' => '❌ Từ chối',   'callback_data' => 'doc_reject:' . (int)$submission_id . ':' . (int)$step['nid_dept'])
+                        )
+                    )
+                );
+
                 if ($is_telegram_enabled && function_exists('send_telegram_core')) {
-                    send_telegram_core($group_id, $dept_msg);
+                    send_telegram_core($group_id, $dept_msg, $reply_markup);
                 }
             }
         }
