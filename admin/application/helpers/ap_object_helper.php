@@ -1833,7 +1833,7 @@ function send_telegram_core($chat_id, $message_text, $reply_markup = null)
         return $last_res;
     }
     
-    $bot_token = "9152891058:AAEZjG7tB6YmjUtnGwTffcD70yXMrszdzsM"; // Điền Token Bot Telegram vào đây
+    $bot_token = "8829107476:AAEJlU-4xdYDBffuMmNM5LDTyXN6L9VUD5A"; // Điền Token Bot Telegram vào đây
     $url = "https://api.telegram.org/bot" . $bot_token . "/sendMessage";
     
     $data = array(

@@ -9,7 +9,7 @@
 
 class Telegram_webhook extends CI_Controller
 {
-    private $bot_token = '9152891058:AAEZjG7tB6YmjUtnGwTffcD70yXMrszdzsM';
+    private $bot_token = '8829107476:AAEJlU-4xdYDBffuMmNM5LDTyXN6L9VUD5A';
 
     function __construct()
     {

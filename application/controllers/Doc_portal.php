@@ -342,6 +342,33 @@ class Doc_portal extends CI_Controller
     }
 
     /**
+     * Xem trực tiếp văn bản đã đóng dấu mộc đỏ (tự động đóng dấu nếu chưa có cfile_approved)
+     */
+    function view_approved($code = '')
+    {
+        $code = trim($code);
+        if (empty($code)) {
+            show_404();
+            return;
+        }
+
+        $submission = get_doc_submission_by_code($code);
+        if (empty($submission) || $submission['cstatus'] !== 'COMPLETED') {
+            show_404();
+            return;
+        }
+
+        // Nếu đã có bản đóng dấu trên server thì chuyển thẳng sang xem/tải file đó
+        if (!empty($submission['cfile_approved'])) {
+            redirect(base_url($submission['cfile_approved']));
+            return;
+        }
+
+        $data['doc'] = $submission;
+        $this->load->view('doc_portal/view_approved', $data);
+    }
+
+    /**
      * AJAX lưu file đã đóng dấu mộc đỏ sau khi thẩm định thông qua
      */
     function ajax_save_approved_file()

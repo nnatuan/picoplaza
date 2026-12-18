@@ -219,3 +219,29 @@
   1. `Tệp Hồ Sơ Scan / Ảnh (PDF, DOC, DOCX, JPG, PNG) *` (bắt buộc 1 tệp — lưu vào `cfile_path` để đóng dấu mộc đỏ).
   2. `Hồ Sơ Đính Kèm` (không bắt buộc — tối đa 5 tệp, lưu JSON vào `cfile_attachments`).
 - **`application/controllers/Doc_portal.php`:** Cập nhật `process_submit()` xử lý riêng `file_document` (1 tệp chính) và `file_attachments[]` (0–5 tệp đính kèm).
+
+
+---
+
+# Cập nhật (16/12/2026): Chuyển cấu hình Bot Token về tên miền chính https://picoplaza.vn/
+
+- Đã đổi lại `$bot_token` về token chính thức `8829107476:AAEJlU-4xdYDBffuMmNM5LDTyXN6L9VUD5A` tại:
+  - `application/helpers/ap_module_helper.php`
+  - `admin/application/helpers/ap_object_helper.php`
+  - `application/controllers/Telegram_webhook.php`
+- Khi deploy lên `https://picoplaza.vn/`, chạy lại `setWebhook` trỏ về `https://picoplaza.vn/telegram_webhook` và chạy 2 file SQL mới (`2026-12-08_add-cfile-attachments-doc-submission.sql`, `2026-12-14_add-nis-tele-approve-tuser.sql`) trên DB production.
+
+
+---
+
+# Cập nhật (17/12/2026): Đảm bảo tệp hồ sơ trong Telegram hoàn tất luôn có mộc "★ ĐÃ DUYỆT ★" khi duyệt qua Telegram
+
+### Nguyên nhân:
+- Khi duyệt trực tiếp qua Telegram Webhook (`Telegram_webhook.php`), không có trình duyệt mở trang `do_dept_review/detail` để chạy JS đóng mộc, nên `cfile_approved` còn trống và Telegram trỏ về file gốc `cfile_path`.
+
+### Giải pháp & Thay đổi:
+- **`application/helpers/workflow_helper.php` & `admin/application/helpers/workflow_helper.php`:**
+  - Thêm `workflow_stamp_image_server()` dùng PHP GD đóng dấu mộc đỏ trực tiếp lên tệp ảnh (JPG/PNG) ngay trên server khi duyệt qua Telegram.
+  - Với tệp PDF chưa có `cfile_approved`, `build_telegram_files_line()` trỏ link sang `doc_portal/view_approved/{ccode}`.
+- **`application/controllers/Doc_portal.php` & `application/views/doc_portal/view_approved.php`:**
+  - Tạo trang `view_approved` tự động đóng dấu mộc đỏ PDF bằng `PDFLib`, hiển thị trực tiếp và lưu ngầm `cfile_approved` lên server.

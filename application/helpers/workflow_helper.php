@@ -293,6 +293,9 @@ if (!function_exists('workflow_dept_review')) {
                 if ($defer_completed_telegram) {
                     $completed_pending_telegram = true;
                 } else {
+                    if (function_exists('workflow_stamp_image_server')) {
+                        workflow_stamp_image_server($submission_id);
+                    }
                     workflow_notify_completed_telegram($submission_id);
                 }
             }
@@ -742,6 +745,89 @@ if (!function_exists('workflow_notify_new_submission')) {
     }
 }
 
+if (!function_exists('workflow_stamp_image_server')) {
+    /**
+     * Đóng dấu mộc đỏ "★ ĐÃ DUYỆT ★" bằng PHP GD cho tệp ảnh (JPG/PNG) ngay trên server
+     * (Hữu ích khi duyệt qua Telegram Webhook mà không có trình duyệt)
+     */
+    function workflow_stamp_image_server($submission_id)
+    {
+        $ci =& get_instance();
+        $ci->load->database();
+
+        $sub = get_doc_submission_by_id($submission_id);
+        if (empty($sub) || !empty($sub['cfile_approved']) || empty($sub['cfile_path'])) {
+            return false;
+        }
+        if (!function_exists('imagecreatetruecolor')) {
+            return false;
+        }
+
+        $rel_path = ltrim($sub['cfile_path'], '/');
+        $abs_path = FCPATH . $rel_path;
+        if (!is_file($abs_path)) {
+            $abs_path = FCPATH . '../' . $rel_path;
+        }
+        if (!is_file($abs_path)) {
+            return false;
+        }
+
+        $ext = strtolower(pathinfo($abs_path, PATHINFO_EXTENSION));
+        if (!in_array($ext, array('jpg', 'jpeg', 'png'))) {
+            return false;
+        }
+
+        $img = ($ext === 'png') ? @imagecreatefrompng($abs_path) : @imagecreatefromjpeg($abs_path);
+        if (!$img) return false;
+
+        $w = imagesx($img);
+        $h = imagesy($img);
+        $stampW = (int)max(200, min($w * 0.24, 380));
+        $stampH = (int)round($stampW * (110 / 260));
+        $marginX = (int)round($w * 0.02);
+        $marginY = (int)round($h * 0.015);
+        $x1 = max(5, $w - $stampW - $marginX);
+        $y1 = max(5, $marginY);
+        $x2 = $x1 + $stampW;
+        $y2 = $y1 + $stampH;
+
+        $bg   = imagecolorallocatealpha($img, 254, 242, 242, 45);
+        $red  = imagecolorallocate($img, 197, 34, 31);
+        imagefilledrectangle($img, $x1, $y1, $x2, $y2, $bg);
+        imagesetthickness($img, 3);
+        imagerectangle($img, $x1, $y1, $x2, $y2, $red);
+        imagesetthickness($img, 1);
+        imagerectangle($img, $x1 + 5, $y1 + 5, $x2 - 5, $y2 - 5, $red);
+
+        $approved_date = !empty($sub['ddate_completed']) ? date('d/m/Y', strtotime($sub['ddate_completed'])) : date('d/m/Y');
+        $line1 = 'BAN QUAN LY PICO PLAZA';
+        $line2 = '* DA DUYET *';
+        $line3 = '#' . $sub['ccode'] . ' - ' . $approved_date;
+
+        imagestring($img, 3, $x1 + (int)(($stampW - strlen($line1) * 7) / 2), $y1 + (int)($stampH * 0.16), $line1, $red);
+        imagestring($img, 5, $x1 + (int)(($stampW - strlen($line2) * 9) / 2), $y1 + (int)($stampH * 0.42), $line2, $red);
+        imagestring($img, 2, $x1 + (int)(($stampW - strlen($line3) * 6) / 2), $y1 + (int)($stampH * 0.72), $line3, $red);
+
+        $save_dir_rel = 'upload/documents/' . date('Ym') . '/';
+        $save_dir_abs = is_dir(FCPATH . 'upload') ? (FCPATH . $save_dir_rel) : (FCPATH . '../' . $save_dir_rel);
+        if (!is_dir($save_dir_abs)) {
+            @mkdir($save_dir_abs, 0777, true);
+        }
+
+        $new_name = 'approved_' . time() . '_' . rand(1000, 9999) . '.jpg';
+        if (@imagejpeg($img, $save_dir_abs . $new_name, 95)) {
+            @imagedestroy($img);
+            $saved_rel = $save_dir_rel . $new_name;
+            $ci->db->where('nid', (int)$submission_id)->update(Fget_ap_table('tdoc_submission'), array(
+                'cfile_approved' => $saved_rel
+            ));
+            return $saved_rel;
+        }
+        @imagedestroy($img);
+        return false;
+    }
+}
+
 if (!function_exists('get_doc_submission_files')) {
     /**
      * Lấy toàn bộ danh sách tệp đính kèm của hồ sơ (tối đa 3 tệp: tệp chính + tệp bổ sung)
@@ -781,9 +867,20 @@ if (!function_exists('build_telegram_files_line')) {
 
         $links = array();
         foreach ($files as $idx => $fp) {
-            $url = (strpos($fp, 'http://') === 0 || strpos($fp, 'https://') === 0)
-                ? $fp
-                : $frontend_base . ltrim($fp, '/');
+            if ($idx === 0 && $prefer_approved_primary && empty($submission['cfile_approved']) && !empty($submission['ccode'])) {
+                $p_ext = strtolower(pathinfo($fp, PATHINFO_EXTENSION));
+                if ($p_ext === 'pdf') {
+                    $url = $frontend_base . 'doc_portal/view_approved/' . rawurlencode($submission['ccode']);
+                } else {
+                    $url = (strpos($fp, 'http://') === 0 || strpos($fp, 'https://') === 0)
+                        ? $fp
+                        : $frontend_base . ltrim($fp, '/');
+                }
+            } else {
+                $url = (strpos($fp, 'http://') === 0 || strpos($fp, 'https://') === 0)
+                    ? $fp
+                    : $frontend_base . ltrim($fp, '/');
+            }
             $label = (count($files) === 1) ? 'Xem tệp hồ sơ' : ('Tệp ' . ($idx + 1));
             $links[] = '<a href="' . htmlspecialchars($url, ENT_QUOTES, 'UTF-8') . '">' . $label . '</a>';
         }

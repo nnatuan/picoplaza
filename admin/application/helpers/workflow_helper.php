@@ -780,9 +780,20 @@ if (!function_exists('build_telegram_files_line')) {
 
         $links = array();
         foreach ($files as $idx => $fp) {
-            $url = (strpos($fp, 'http://') === 0 || strpos($fp, 'https://') === 0)
-                ? $fp
-                : $frontend_base . ltrim($fp, '/');
+            if ($idx === 0 && $prefer_approved_primary && empty($submission['cfile_approved']) && !empty($submission['ccode'])) {
+                $p_ext = strtolower(pathinfo($fp, PATHINFO_EXTENSION));
+                if ($p_ext === 'pdf') {
+                    $url = $frontend_base . 'doc_portal/view_approved/' . rawurlencode($submission['ccode']);
+                } else {
+                    $url = (strpos($fp, 'http://') === 0 || strpos($fp, 'https://') === 0)
+                        ? $fp
+                        : $frontend_base . ltrim($fp, '/');
+                }
+            } else {
+                $url = (strpos($fp, 'http://') === 0 || strpos($fp, 'https://') === 0)
+                    ? $fp
+                    : $frontend_base . ltrim($fp, '/');
+            }
             $label = (count($files) === 1) ? 'Xem tệp hồ sơ' : ('Tệp ' . ($idx + 1));
             $links[] = '<a href="' . htmlspecialchars($url, ENT_QUOTES, 'UTF-8') . '">' . $label . '</a>';
         }
