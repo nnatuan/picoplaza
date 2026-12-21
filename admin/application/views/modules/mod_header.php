@@ -117,7 +117,12 @@
 						<li><a href="<?php echo base_url(); ?>index.php/do_dept_view_listview"><i class="fa fa-eye"></i> Xem Hồ Sơ </a></li>
 					<?php endif; ?>
 					<?php if (has_staff_role('admin')): ?>
+						<li><a href="<?php echo base_url(); ?>index.php/do_leave_listview"><i class="fa fa-calendar-check-o"></i> Quản Lý Xin Nghỉ Phép </a></li>
+						<li><a href="<?php echo base_url(); ?>index.php/do_kpi_listview"><i class="fa fa-bar-chart"></i> Báo Cáo KPI Cuối Tháng </a></li>
 						<li><a href="<?php echo base_url(); ?>index.php/do_guide"><i class="fa fa-book"></i> Hướng Dẫn Sử Dụng </a></li>
+					<?php else: ?>
+						<li><a href="<?php echo base_url(); ?>index.php/do_leave"><i class="fa fa-calendar-plus-o"></i> Xin Nghỉ Phép / Đi Trễ </a></li>
+						<li><a href="<?php echo base_url(); ?>index.php/do_kpi"><i class="fa fa-bar-chart"></i> Nộp Báo Cáo KPI </a></li>
 					<?php endif; ?>
 				</ul>
               </div>             
@@ -215,4 +220,4 @@
             var PICO_ADMIN_BASE = '<?php echo base_url(); ?>';
             var PICO_ROOT_BASE  = '<?php echo Fstr_replace('admin/', '', base_url()); ?>';
         </script>
-        <script type="text/javascript" src="<?php echo base_url(); ?>js/pico_push_notification.js?v=<?php echo time(); ?>"></script>
+        <script type="text/javascript" src="<?php echo base_url(); ?>js/pico_push_notification.js?v=<?php echo time(); ?>"></script>

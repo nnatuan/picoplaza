@@ -245,3 +245,32 @@
   - Với tệp PDF chưa có `cfile_approved`, `build_telegram_files_line()` trỏ link sang `doc_portal/view_approved/{ccode}`.
 - **`application/controllers/Doc_portal.php` & `application/views/doc_portal/view_approved.php`:**
   - Tạo trang `view_approved` tự động đóng dấu mộc đỏ PDF bằng `PDFLib`, hiển thị trực tiếp và lưu ngầm `cfile_approved` lên server.
+
+
+---
+
+# Cập nhật (18/12/2026): Triển khai Module Xin Nghỉ Phép / Đi Trễ qua Bot Telegram & CMS Admin
+
+### Giải pháp & Thay đổi:
+- **CSDL (`chat_history/sql/2026-12-18_create-tleave-request.sql`):** Tạo bảng `picoplaza_tleave_request` và thêm cấu hình `nid = 27` (`Telegram Group ID Xin Nghỉ Phép`) vào `picoplaza_tconfig`.
+- **Telegram Webhook (`application/controllers/Telegram_webhook.php`):**
+  - Nhận cú pháp `xin_nghi: ma_nv MK, nội dung, ngày nghỉ` (tự xóa tin nhắn chứa MK trong group, hỗ trợ fallback nhận diện theo `ctelegram_chat_id`).
+  - Gửi thẻ đơn vào Group Xin Nghỉ Phép (config 27) kèm nút `✅ Duyệt` / `❌ Từ chối`.
+  - Chỉ tài khoản `admin` (`ctelegram_chat_id` khớp) mới bấm duyệt/từ chối được, nhập ghi chú/lý do qua `ForceReply`, cập nhật thẻ đơn và gửi thông báo kết quả tới người xin nghỉ.
+- **CMS Admin (`admin/application/controllers/Do_leave_listview.php`, `admin/application/views/leave_view/list.php`, `mod_header.php`):**
+  - Thêm mục **Quản Lý Xin Nghỉ Phép**, cho phép cấu hình Group ID, lọc/xem danh sách và duyệt/từ chối trực tiếp trên web.
+- Bổ sung form nộp & theo dõi đơn xin nghỉ phép trên CMS Admin cho nhân viên không phải admin (`admin/application/controllers/Do_leave.php`, `admin/application/views/leave_view/submit.php`), tự động bắn thẻ đơn kèm nút duyệt sang Group Telegram khi nộp.
+
+
+---
+
+# Cập nhật (18/12/2026): Triển khai Module Đánh giá & Báo cáo KPI cuối tháng (Giai đoạn 2)
+
+### Giải pháp & Thay đổi:
+- **CSDL (`chat_history/sql/2026-12-18_create-tkpi-report.sql`):** Tạo bảng `picoplaza_tkpi_report` và thêm cấu hình `ccode = 'kpi_cron_key'` vào `picoplaza_tconfig`.
+- **Frontend (`application/controllers/Kpi_portal.php`, `application/views/kpi_portal/submit.php`):**
+  - `cron_remind()`: Đường dẫn Cronjob gửi tin nhắn Telegram tới toàn bộ nhân viên có `ctelegram_chat_id` kèm link cá nhân hóa mở form báo cáo KPI.
+  - `submit()`: Form nộp báo cáo KPI (nội dung đánh giá + file đính kèm), lưu DB và bắn thông báo kèm link tải file về Telegram của các tài khoản `admin`.
+- **CMS Admin (`admin/application/controllers/Do_kpi_listview.php`, `admin/application/views/kpi_view/list.php`, `mod_header.php`):**
+  - Thêm mục **Báo Cáo KPI Cuối Tháng**, lọc theo tháng/từ khóa, tải file báo cáo và nút chạy gửi nhắc KPI trực tiếp.
+- Đã chuyển toàn bộ luồng nộp KPI & Cron nhắc KPI vào CMS Admin (`admin/application/controllers/Do_kpi.php`, `admin/application/views/kpi_view/submit.php`), cập nhật đường dẫn cron `/admin/index.php/do_kpi/cron_remind?key=...` và thêm menu `Nộp Báo Cáo KPI` cho nhân viên.
