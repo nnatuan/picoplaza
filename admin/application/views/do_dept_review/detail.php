@@ -194,7 +194,11 @@ if (typeof PDFLib === 'undefined') {
                         <div style="margin-bottom: 15px;">
                             <strong style="font-size: 13px;">Trạng thái:</strong>
                             <?php if($is_view_only): ?>
-                                <?php if($is_completed): ?>
+                                <?php if($submission['cstatus'] === 'REJECTED'): ?>
+                            <div class="alert alert-danger" style="font-size:13px; background:#fef2f2; border-color:#fecaca; color:#991b1b; margin-bottom:0;">
+                                <i class="fa fa-times-circle"></i> <strong>Hồ sơ đã bị từ chối:</strong> <?php echo !empty($submission['creject_reason']) ? nl2br(htmlspecialchars($submission['creject_reason'])) : 'Đã dừng thẩm định do có phòng ban từ chối.'; ?>
+                            </div>
+                        <?php elseif($is_completed): ?>
                                     <span class="badge badge-success" style="background:#16a34a; font-size:12px; padding:4px 8px; font-weight:600;"><i class="fa fa-check-circle"></i> ĐÃ HOÀN TẤT THẨM ĐỊNH</span>
                                 <?php else: ?>
                                     <span class="badge badge-info" style="background:#3b82f6; color:#fff; font-size:12px; padding:4px 8px; font-weight:600;"><i class="fa fa-info-circle"></i> ĐANG THEO DÕI TIẾN ĐỘ</span>
@@ -208,7 +212,11 @@ if (typeof PDFLib === 'undefined') {
                             <?php endif; ?>
                         </div>
 
-                        <?php if($is_completed): ?>
+                        <?php if($submission['cstatus'] === 'REJECTED'): ?>
+                            <div class="alert alert-danger" style="font-size:13px; background:#fef2f2; border-color:#fecaca; color:#991b1b; margin-bottom:0;">
+                                <i class="fa fa-times-circle"></i> <strong>Hồ sơ đã bị từ chối:</strong> <?php echo !empty($submission['creject_reason']) ? nl2br(htmlspecialchars($submission['creject_reason'])) : 'Đã dừng thẩm định do có phòng ban từ chối.'; ?>
+                            </div>
+                        <?php elseif($is_completed): ?>
                             <div class="alert alert-success" style="font-size:13px; background:#ecfdf5; border-color:#a7f3d0; color:#065f46; margin-bottom:0;">
                                 <i class="fa fa-check-circle"></i> <strong>Hồ sơ đã được phê duyệt thông qua hoàn tất:</strong> Tất cả các phòng ban chuyên môn đã thẩm định đạt yêu cầu. Văn bản đính kèm đã được cấp dấu mộc đỏ xác nhận chính thức.
                             </div>

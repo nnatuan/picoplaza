@@ -215,13 +215,22 @@ if (!function_exists('workflow_dept_review')) {
         $dept_name = !empty($dept_info) ? $dept_info['cname'] : 'Phòng ban #' . $dept_id;
 
         if ($action === 'REJECTED') {
-            // Cơ chế song song độc lập: 1 phòng từ chối -> Toàn bộ hồ sơ bị REJECTED
+            // Cơ chế song song độc lập: 1 phòng từ chối -> Toàn bộ hồ sơ bị REJECTED ngay lập tức
             $sub_update = array(
                 'cstatus'        => 'REJECTED',
                 'creject_reason' => '[' . $dept_name . '] ' . $reason_note
             );
             $ci->db->where('nid', (int)$submission_id);
             $ci->db->update(Fget_ap_table('tdoc_submission'), $sub_update);
+
+            // Tự động đóng tất cả các bước còn đang PENDING của các phòng ban khác
+            $ci->db->where('nid_submission', (int)$submission_id);
+            $ci->db->where('cstep_status', 'PENDING');
+            $ci->db->update(Fget_ap_table('tdoc_approval_step'), array(
+                'cstep_status' => 'REJECTED',
+                'creason_note' => 'Đã dừng thẩm định do [' . $dept_name . '] từ chối',
+                'dtime_action' => date('Y-m-d H:i:s')
+            ));
 
             workflow_add_log(
                 $submission_id,

@@ -274,3 +274,39 @@
 - **CMS Admin (`admin/application/controllers/Do_kpi_listview.php`, `admin/application/views/kpi_view/list.php`, `mod_header.php`):**
   - Thêm mục **Báo Cáo KPI Cuối Tháng**, lọc theo tháng/từ khóa, tải file báo cáo và nút chạy gửi nhắc KPI trực tiếp.
 - Đã chuyển toàn bộ luồng nộp KPI & Cron nhắc KPI vào CMS Admin (`admin/application/controllers/Do_kpi.php`, `admin/application/views/kpi_view/submit.php`), cập nhật đường dẫn cron `/admin/index.php/do_kpi/cron_remind?key=...` và thêm menu `Nộp Báo Cáo KPI` cho nhân viên.
+
+
+---
+
+# Cập nhật (21/12/2026): Đóng toàn bộ luồng phòng ban ngay khi có 1 phòng ban từ chối
+
+- **`admin/application/helpers/workflow_helper.php` & `application/helpers/workflow_helper.php`:** Trong `workflow_dept_review()` khi `$action === 'REJECTED'`, tự động cập nhật tất cả các bước còn đang `PENDING` của các phòng ban khác thành `REJECTED` (dừng thẩm định ngay, không đợi các phòng ban khác).
+- **`admin/application/views/do_dept_review/list.php` & `detail.php`:** Ưu tiên hiển thị trạng thái `TỪ CHỐI` và thông báo lý do ngay khi `tdoc_submission.cstatus === 'REJECTED'`.
+
+
+---
+
+# Cập nhật (21/12/2026): Đồng bộ bộ lọc Trạng thái thẩm định và cột Trạng Thái
+
+- **`admin/application/views/do_dept_review/list.php`:** Bổ sung tùy chọn `Theo dõi` (`VIEW`) vào dropdown `Trạng thái thẩm định`.
+- **`admin/application/helpers/workflow_helper.php`:** Cập nhật `get_dept_review_count()` và `get_dept_review_list()` để khi lọc `Chờ thẩm định` (`PENDING`) không bị lẫn các phòng ban chỉ xem (`THEO DÕI`) hoặc hồ sơ đã `TỪ CHỐI`.
+
+
+---
+
+# Cập nhật (22/12/2026): Bỏ trạng thái "THEO DÕI", chuẩn hóa 3 trạng thái Chờ duyệt / Đã duyệt / Từ chối
+
+- **`admin/application/views/do_dept_review/list.php` & `admin/application/helpers/workflow_helper.php`:** Bỏ nhãn `THEO DÕI` ở cột Trạng Thái và tùy chọn `Theo dõi` trong bộ lọc; mọi dòng (kể cả phòng Chỉ xem) hiển thị đồng nhất theo 3 trạng thái chuẩn: `CHỜ DUYỆT`, `ĐÃ DUYỆT`, `TỪ CHỐI`.
+
+
+
+---
+
+# Cập nhật (23/12/2026): Thêm bộ lọc Loại hồ sơ vào trang Thẩm định & Chỉ xem phòng ban
+
+- **Yêu cầu:** Thêm cột lọc **Loại hồ sơ** vào trang `do_dept_review_listview`.
+- **Giải pháp & Thay đổi:**
+  - `admin/application/helpers/workflow_helper.php`: Tách `_build_dept_review_where()` dùng chung cho `get_dept_review_count()` và `get_dept_review_list()`, bổ sung tham số `$filter_doc_type` lọc theo `s.nid_doc_type`.
+  - `admin/application/controllers/Do_dept_review_listview.php` & `Do_dept_view_listview.php`: Thêm `$m_doc_type_id` (lưu cookie, nhận `GET doc_type_id` và `POST cbof_doc_type_id`), truyền `$doc_types = get_all_active_doc_types()` và `$selected_doc_type` ra view.
+  - `admin/application/views/do_dept_review/list.php`: Thêm dropdown `cbof_doc_type_id` (`Loại hồ sơ`) vào thanh bộ lọc và cân chỉnh lại grid 12 cột.
+- **Trạng thái / Lưu ý:** Đã cập nhật xong code; chưa kiểm thử trực tiếp trên trình duyệt.

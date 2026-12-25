@@ -52,7 +52,7 @@
                             <!-- Thanh Bộ Lọc -->
                             <div class="well" style="padding: 12px 15px; margin-bottom: 15px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px;">
                                 <div class="row" style="margin-bottom: 0;">
-                                    <div class="col-md-3 col-sm-6 col-xs-12" style="margin-bottom: 8px;">
+                                    <div class="col-md-2 col-sm-6 col-xs-12" style="margin-bottom: 8px;">
                                         <label style="font-size: 12px; margin-bottom: 4px; color: #475569;">Phòng ban:</label>
                                         <?php if(empty($is_admin)): ?>
                                             <input type="text" class="form-control input-sm" value="<?php echo htmlspecialchars(!empty($user_dept_name) ? $user_dept_name : 'Phòng ban của bạn'); ?>" readonly style="background:#f1f5f9; font-weight:600; color:#0f172a;" title="Bạn chỉ có quyền thẩm định hồ sơ thuộc phòng ban của mình" />
@@ -70,23 +70,35 @@
                                     </div>
 
                                     <div class="col-md-3 col-sm-6 col-xs-12" style="margin-bottom: 8px;">
-                                        <label style="font-size: 12px; margin-bottom: 4px; color: #475569;">Trạng thái thẩm định:</label>
-                                        <select name="cbof_step_status" class="form-control input-sm" onchange="js_SetSubmitButtonClick(this.form, 'btn_filter');">
-                                            <option value="">-- Tất cả trạng thái --</option>
-                                            <option value="PENDING" <?php if(isset($filter_status) && $filter_status == 'PENDING') echo 'selected'; ?>>Chờ thẩm định</option>
-                                            <option value="APPROVED" <?php if(isset($filter_status) && $filter_status == 'APPROVED') echo 'selected'; ?>>Đã phê duyệt</option>
-                                            <option value="REJECTED" <?php if(isset($filter_status) && $filter_status == 'REJECTED') echo 'selected'; ?>>Đã từ chối</option>
+                                        <label style="font-size: 12px; margin-bottom: 4px; color: #475569;">Loại hồ sơ:</label>
+                                        <select name="cbof_doc_type_id" class="form-control input-sm" onchange="js_SetSubmitButtonClick(this.form, 'btn_filter');">
+                                            <option value="0">-- Tất cả loại hồ sơ --</option>
+                                            <?php if(!empty($doc_types)): foreach($doc_types as $dt): ?>
+                                                <option value="<?php echo (int)$dt['nid']; ?>" <?php if(isset($selected_doc_type) && (int)$selected_doc_type === (int)$dt['nid']) echo 'selected'; ?>>
+                                                    <?php echo htmlspecialchars($dt['cname']); ?>
+                                                </option>
+                                            <?php endforeach; endif; ?>
                                         </select>
                                     </div>
 
-                                    <div class="col-md-4 col-sm-8 col-xs-12" style="margin-bottom: 8px;">
+                                    <div class="col-md-2 col-sm-6 col-xs-12" style="margin-bottom: 8px;">
+                                        <label style="font-size: 12px; margin-bottom: 4px; color: #475569;">Trạng thái thẩm định:</label>
+                                        <select name="cbof_step_status" class="form-control input-sm" onchange="js_SetSubmitButtonClick(this.form, 'btn_filter');">
+                                            <option value="">-- Tất cả trạng thái --</option>
+                                            <option value="PENDING" <?php if(isset($filter_status) && $filter_status == 'PENDING') echo 'selected'; ?>>Chờ duyệt</option>
+                                            <option value="APPROVED" <?php if(isset($filter_status) && $filter_status == 'APPROVED') echo 'selected'; ?>>Đã duyệt</option>
+                                            <option value="REJECTED" <?php if(isset($filter_status) && $filter_status == 'REJECTED') echo 'selected'; ?>>Từ chối</option>
+                                        </select>
+                                    </div>
+
+                                    <div class="col-md-3 col-sm-6 col-xs-12" style="margin-bottom: 8px;">
                                         <label style="font-size: 12px; margin-bottom: 4px; color: #475569;">Từ khóa tìm kiếm:</label>
                                         <input type="text" name="txtf_keyword" class="form-control input-sm" 
                                                value="<?php echo isset($txtf_keyword) ? htmlspecialchars($txtf_keyword) : ''; ?>" 
                                                placeholder="Nhập mã hồ sơ, tên khách, SĐT, tiêu đề..." />
                                     </div>
 
-                                    <div class="col-md-2 col-sm-4 col-xs-12" style="margin-bottom: 8px;">
+                                    <div class="col-md-2 col-sm-12 col-xs-12" style="margin-bottom: 8px;">
                                         <label style="font-size: 12px; margin-bottom: 4px; display: block; color: transparent;">&nbsp;</label>
                                         <button type="button" class="btn btn-primary btn-sm btn-block" onclick="js_SetSubmitButtonClick(this.form, 'btn_filter');">
                                             <i class="fa fa-search"></i> Tìm kiếm / Lọc
@@ -146,12 +158,10 @@
                                                         <?php endif; ?>
                                                     </td>
                                                     <td style="text-align: center;">
-                                                        <?php if(isset($row['cpermission']) && $row['cpermission'] === 'VIEW'): ?>
-                                                            <span class="badge badge-secondary" style="background:#64748b; padding: 4px 8px;"><i class="fa fa-eye"></i> THEO DÕI</span>
-                                                        <?php elseif($row['cstep_status'] == 'APPROVED'): ?>
-                                                            <span class="badge badge-success" style="background:#16a34a; padding: 4px 8px;"><i class="fa fa-check"></i> ĐÃ DUYỆT</span>
-                                                        <?php elseif($row['cstep_status'] == 'REJECTED'): ?>
+                                                        <?php if((isset($row['submission_status']) && $row['submission_status'] === 'REJECTED') || $row['cstep_status'] == 'REJECTED'): ?>
                                                             <span class="badge badge-danger" style="background:#dc2626; padding: 4px 8px;"><i class="fa fa-times"></i> TỪ CHỐI</span>
+                                                        <?php elseif((isset($row['submission_status']) && in_array($row['submission_status'], array('COMPLETED', 'WAITING_ADMIN'))) || $row['cstep_status'] == 'APPROVED'): ?>
+                                                            <span class="badge badge-success" style="background:#16a34a; padding: 4px 8px;"><i class="fa fa-check"></i> ĐÃ DUYỆT</span>
                                                         <?php else: ?>
                                                             <span class="badge badge-warning" style="background:#f59e0b; padding: 4px 8px;"><i class="fa fa-clock-o"></i> CHỜ DUYỆT</span>
                                                         <?php endif; ?>

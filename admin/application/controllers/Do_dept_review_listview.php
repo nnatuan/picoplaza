@@ -17,6 +17,7 @@ class Do_dept_review_listview extends CI_Controller
     
     // Bộ lọc tìm kiếm
     var $m_dept_id          = 0; 
+    var $m_doc_type_id      = 0;
     var $m_step_status      = ''; 
     var $m_filter_keyword   = ''; 
     var $m_permission       = ''; 
@@ -92,6 +93,11 @@ class Do_dept_review_listview extends CI_Controller
             $this->m_dept_id = $user_dept;
         }
 
+        $cookie_doc_type = $this->f_get_cookie('m_doc_type_id');
+        if ($cookie_doc_type !== false && $cookie_doc_type !== null && $cookie_doc_type !== '') {
+            $this->m_doc_type_id = (int)$cookie_doc_type;
+        }
+
         $cookie_status = $this->f_get_cookie('m_step_status');
         if ($cookie_status !== false && $cookie_status !== null) {
             $this->m_step_status = (string)$cookie_status;
@@ -106,6 +112,10 @@ class Do_dept_review_listview extends CI_Controller
         if ($is_admin && $this->input->get('dept_id') !== null) {
             $this->m_dept_id = (int)$this->input->get('dept_id');
             $this->f_set_cookie('m_dept_id', $this->m_dept_id);
+        }
+        if ($this->input->get('doc_type_id') !== null) {
+            $this->m_doc_type_id = (int)$this->input->get('doc_type_id');
+            $this->f_set_cookie('m_doc_type_id', $this->m_doc_type_id);
         }
         if ($this->input->get('step_status') !== null) {
             $this->m_step_status = trim($this->input->get('step_status'));
@@ -125,9 +135,11 @@ class Do_dept_review_listview extends CI_Controller
                     } else {
                         $this->m_dept_id = $user_dept;
                     }
+                    $this->m_doc_type_id    = isset($_POST['cbof_doc_type_id']) ? (int)$_POST['cbof_doc_type_id'] : 0;
                     $this->m_step_status    = isset($_POST['cbof_step_status']) ? trim($_POST['cbof_step_status']) : '';
                     $this->m_filter_keyword = isset($_POST['txtf_keyword']) ? trim($_POST['txtf_keyword']) : '';
                     
+                    $this->f_set_cookie('m_doc_type_id', $this->m_doc_type_id);
                     $this->f_set_cookie('m_step_status', $this->m_step_status);
                     $this->f_set_cookie('m_filter_keyword', $this->m_filter_keyword);
                     $this->m_current_page = 1;
@@ -162,7 +174,8 @@ class Do_dept_review_listview extends CI_Controller
             $this->m_dept_id,
             $this->m_step_status,
             $this->m_permission,
-            $this->m_filter_keyword
+            $this->m_filter_keyword,
+            $this->m_doc_type_id
         );
 
         if ($this->m_row_per_page <= 0) $this->m_row_per_page = 15;
@@ -182,7 +195,8 @@ class Do_dept_review_listview extends CI_Controller
             $this->m_permission,
             $n_start_row,
             $this->m_row_per_page,
-            $this->m_filter_keyword
+            $this->m_filter_keyword,
+            $this->m_doc_type_id
         );
     }
 
@@ -210,8 +224,11 @@ class Do_dept_review_listview extends CI_Controller
         $data['is_admin']           = $is_admin;
         $data['user_dept_name']     = !empty($user_dept_info['cname']) ? $user_dept_info['cname'] : 'Chưa gán phòng ban';
         $data['departments']        = get_all_departments();
+        $data['doc_types']          = get_all_active_doc_types();
         $data['selected_dept']      = $this->m_dept_id;
         $data['cbof_dept_id']       = $this->m_dept_id;
+        $data['selected_doc_type']  = $this->m_doc_type_id;
+        $data['cbof_doc_type_id']   = $this->m_doc_type_id;
         $data['filter_status']      = $this->m_step_status;
         $data['cbof_step_status']   = $this->m_step_status;
         $data['txtf_keyword']       = $this->m_filter_keyword;

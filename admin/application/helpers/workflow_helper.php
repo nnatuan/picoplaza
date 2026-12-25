@@ -201,13 +201,22 @@ if (!function_exists('workflow_dept_review')) {
         $dept_name = !empty($dept_info) ? $dept_info['cname'] : 'Phòng ban #' . $dept_id;
 
         if ($action === 'REJECTED') {
-            // Cơ chế song song độc lập: 1 phòng từ chối -> Toàn bộ hồ sơ bị REJECTED
+            // Cơ chế song song độc lập: 1 phòng từ chối -> Toàn bộ hồ sơ bị REJECTED ngay lập tức
             $sub_update = array(
                 'cstatus'        => 'REJECTED',
                 'creject_reason' => '[' . $dept_name . '] ' . $reason_note
             );
             $ci->db->where('nid', (int)$submission_id);
             $ci->db->update(Fget_ap_table('tdoc_submission'), $sub_update);
+
+            // Tự động đóng tất cả các bước còn đang PENDING của các phòng ban khác
+            $ci->db->where('nid_submission', (int)$submission_id);
+            $ci->db->where('cstep_status', 'PENDING');
+            $ci->db->update(Fget_ap_table('tdoc_approval_step'), array(
+                'cstep_status' => 'REJECTED',
+                'creason_note' => 'Đã dừng thẩm định do [' . $dept_name . '] từ chối',
+                'dtime_action' => date('Y-m-d H:i:s')
+            ));
 
             workflow_add_log(
                 $submission_id,
@@ -1133,18 +1142,27 @@ if (!function_exists('get_my_doc_submissions')) {
     }
 }
 
-if (!function_exists('get_dept_review_count')) {
-    function get_dept_review_count($dept_id = 0, $filter_status = '', $filter_permission = '', $filter_keyword = '')
+if (!function_exists('_build_dept_review_where')) {
+    function _build_dept_review_where($dept_id = 0, $filter_status = '', $filter_permission = '', $filter_keyword = '', $filter_doc_type = 0)
     {
         $ci =& get_instance();
-        $ci->load->database();
-
         $where_sql = " WHERE 1=1 ";
         if ((int)$dept_id > 0) {
             $where_sql .= " AND step.nid_dept = " . (int)$dept_id . " ";
         }
+        if ((int)$filter_doc_type > 0) {
+            $where_sql .= " AND s.nid_doc_type = " . (int)$filter_doc_type . " ";
+        }
         if (!empty($filter_status)) {
-            $where_sql .= " AND step.cstep_status = " . $ci->db->escape($filter_status) . " ";
+            if ($filter_status === 'REJECTED') {
+                $where_sql .= " AND (step.cstep_status = 'REJECTED' OR s.cstatus = 'REJECTED') ";
+            } elseif ($filter_status === 'PENDING') {
+                $where_sql .= " AND step.cstep_status = 'PENDING' AND s.cstatus = 'IN_REVIEW' ";
+            } elseif ($filter_status === 'APPROVED') {
+                $where_sql .= " AND (s.cstatus IN ('COMPLETED', 'WAITING_ADMIN') OR (step.cstep_status = 'APPROVED' AND s.cstatus != 'REJECTED')) ";
+            } else {
+                $where_sql .= " AND step.cstep_status = " . $ci->db->escape($filter_status) . " ";
+            }
         }
         if (!empty($filter_permission)) {
             if ($filter_permission === 'VIEW') {
@@ -1159,6 +1177,17 @@ if (!function_exists('get_dept_review_count')) {
                                  OR s.ccustomer_phone LIKE '%" . $ci->db->escape_like_str($filter_keyword) . "%' 
                                  OR s.ctitle LIKE '%" . $ci->db->escape_like_str($filter_keyword) . "%') ";
         }
+        return $where_sql;
+    }
+}
+
+if (!function_exists('get_dept_review_count')) {
+    function get_dept_review_count($dept_id = 0, $filter_status = '', $filter_permission = '', $filter_keyword = '', $filter_doc_type = 0)
+    {
+        $ci =& get_instance();
+        $ci->load->database();
+
+        $where_sql = _build_dept_review_where($dept_id, $filter_status, $filter_permission, $filter_keyword, $filter_doc_type);
 
         $str_query = " SELECT COUNT(*) as total_row
                        FROM " . Fget_ap_table('tdoc_approval_step') . " step
@@ -1172,31 +1201,12 @@ if (!function_exists('get_dept_review_count')) {
 }
 
 if (!function_exists('get_dept_review_list')) {
-    function get_dept_review_list($dept_id = 0, $filter_status = '', $filter_permission = '', $start_row = -1, $row_per_page = 0, $filter_keyword = '')
+    function get_dept_review_list($dept_id = 0, $filter_status = '', $filter_permission = '', $start_row = -1, $row_per_page = 0, $filter_keyword = '', $filter_doc_type = 0)
     {
         $ci =& get_instance();
         $ci->load->database();
 
-        $where_sql = " WHERE 1=1 ";
-        if ((int)$dept_id > 0) {
-            $where_sql .= " AND step.nid_dept = " . (int)$dept_id . " ";
-        }
-        if (!empty($filter_status)) {
-            $where_sql .= " AND step.cstep_status = " . $ci->db->escape($filter_status) . " ";
-        }
-        if (!empty($filter_permission)) {
-            if ($filter_permission === 'VIEW') {
-                $where_sql .= " AND step.cpermission = 'VIEW' ";
-            } elseif ($filter_permission === 'APPROVE') {
-                $where_sql .= " AND (step.cpermission = 'APPROVE' OR step.cpermission IS NULL OR step.cpermission = '') ";
-            }
-        }
-        if (!empty($filter_keyword)) {
-            $where_sql .= " AND (s.ccode LIKE '%" . $ci->db->escape_like_str($filter_keyword) . "%' 
-                                 OR s.ccustomer_name LIKE '%" . $ci->db->escape_like_str($filter_keyword) . "%' 
-                                 OR s.ccustomer_phone LIKE '%" . $ci->db->escape_like_str($filter_keyword) . "%' 
-                                 OR s.ctitle LIKE '%" . $ci->db->escape_like_str($filter_keyword) . "%') ";
-        }
+        $where_sql = _build_dept_review_where($dept_id, $filter_status, $filter_permission, $filter_keyword, $filter_doc_type);
 
         $limit_sql = "";
         if ($start_row >= 0 && $row_per_page > 0) {
